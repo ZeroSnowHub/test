@@ -2166,6 +2166,9 @@ local ProgressionLoot = (function()
 	local lastDataSyncAt = 0
 	local hourglassWaitUntil = 0
 	local lastTurboNotifyAt = 0
+	local openAllInFlightUntil = 0
+	local highestKnownSlot = 6
+	local rejectedLockedSlots: { [number]: number } = {}
 	local turboStepScheduled = false
 	local openBusyUntil = 0
 	local openInFlightAt: { [number]: number } = {}
@@ -2256,8 +2259,22 @@ local ProgressionLoot = (function()
 						openBusyUntil = 0
 						if type(pkt.LootSlots) == "table" then
 							lastPopupResultAt = os.clock()
-							for i = 1, 4 do
-								cachedLootSlots[i] = pkt.LootSlots["Slot" .. tostring(i)] or pkt.LootSlots[i]
+							for k, v in pairs(pkt.LootSlots) do
+								local slotNum: number? = nil
+								if type(k) == "number" then
+									slotNum = math.floor(k)
+								elseif type(k) == "string" then
+									local m = string.match(k, "^Slot(%d+)$") or string.match(k, "^(%d+)$")
+									if m then
+										slotNum = tonumber(m)
+									end
+								end
+								if slotNum and slotNum >= 1 then
+									if slotNum > highestKnownSlot then
+										highestKnownSlot = slotNum
+									end
+									cachedLootSlots[slotNum] = v
+								end
 							end
 						end
 						if type(pkt.AvailableLoot) == "table" then
@@ -2270,6 +2287,12 @@ local ProgressionLoot = (function()
 						if pkt.PickedSlot ~= nil then
 							pickInFlightAt[pkt.PickedSlot] = nil
 							openInFlightAt[pkt.PickedSlot] = nil
+						end
+						if pkt.Success == false and pkt.Slot ~= nil and type(pkt.Reason) == "string" and string.find(string.lower(pkt.Reason), "lock", 1, true) then
+							local lockedIdx = tonumber(pkt.Slot)
+							if lockedIdx then
+								rejectedLockedSlots[lockedIdx] = os.clock() + 30
+							end
 						end
 						if pkt.ItemUse ~= nil then
 							hourglassWaitUntil = 0
@@ -2697,6 +2720,171 @@ local ProgressionLoot = (function()
 		return false, "LootChest unavailable"
 	end
 
+	local function parseSlotIndex(key: any): number?
+		if type(key) == "number" then
+			return math.floor(key)
+		elseif type(key) == "string" then
+			local m = string.match(key, "^Slot(%d+)$") or string.match(key, "^(%d+)$")
+			if m then
+				return tonumber(m)
+			end
+		end
+		return nil
+	end
+
+	local function resolveUiElementText(inst: Instance): string
+		if inst:IsA("TextButton") or inst:IsA("TextLabel") then
+			local direct = inst.Text
+			if type(direct) == "string" and direct ~= "" then
+				return direct
+			end
+		end
+		for _, desc in ipairs(inst:GetDescendants()) do
+			if desc:IsA("TextLabel") and type(desc.Text) == "string" and desc.Text ~= "" then
+				return desc.Text
+			end
+		end
+		return ""
+	end
+
+	local function isGuiChainVisible(inst: Instance, stopAt: Instance?): boolean
+		local cur: Instance? = inst
+		while cur and cur ~= stopAt do
+			if cur:IsA("GuiObject") and not cur.Visible then
+				return false
+			elseif cur:IsA("LayerCollector") and not cur.Enabled then
+				return false
+			end
+			cur = cur.Parent
+		end
+		return true
+	end
+
+	local function findLootScreenGui(): Instance?
+		local lp = Players.LocalPlayer
+		local pg = lp and lp:FindFirstChild("PlayerGui")
+		if not pg then
+			return nil
+		end
+		for _, ch in ipairs(pg:GetChildren()) do
+			if ch:IsA("ScreenGui") and (ch.Name == "Loot" or ch.Name == "LootChest") then
+				return ch
+			end
+		end
+		for _, ch in ipairs(pg:GetChildren()) do
+			if ch:IsA("ScreenGui") then
+				local lo = string.lower(ch.Name)
+				if string.find(lo, "loot", 1, true) then
+					return ch
+				end
+			end
+		end
+		return nil
+	end
+
+	local function fireGuiButton(btn: GuiButton?): boolean
+		if not btn then
+			return false
+		end
+		local fired = false
+		pcall(function()
+			local g = getgenv and getgenv()
+			local fs = (type(g) == "table" and g.firesignal) or rawget(_G, "firesignal")
+			if type(fs) == "function" then
+				pcall(fs, btn.Activated)
+				pcall(fs, btn.MouseButton1Click)
+				fired = true
+			end
+		end)
+		if fired then
+			return true
+		end
+		pcall(function()
+			local g = getgenv and getgenv()
+			local gc = (type(g) == "table" and g.getconnections) or rawget(_G, "getconnections")
+			if type(gc) == "function" then
+				for _, sig in ipairs({ btn.Activated, btn.MouseButton1Click }) do
+					local okC, conns = pcall(gc, sig)
+					if okC and type(conns) == "table" then
+						for _, conn in ipairs(conns) do
+							if type(conn.Fire) == "function" then
+								pcall(conn.Fire, conn)
+								fired = true
+							elseif type(conn.Function) == "function" then
+								task.spawn(conn.Function)
+								fired = true
+							end
+						end
+					end
+				end
+			end
+		end)
+		return fired
+	end
+
+	local function findLootGuiButton(lootGui: Instance?, matchPattern: string): GuiButton?
+		if not lootGui then
+			return nil
+		end
+		for _, desc in ipairs(lootGui:GetDescendants()) do
+			if desc:IsA("GuiButton") and desc.Active ~= false and isGuiChainVisible(desc, lootGui) then
+				local txt = string.lower((resolveUiElementText(desc):gsub("^%s+", ""):gsub("%s+$", "")))
+				if txt ~= "" and string.find(txt, matchPattern) then
+					return desc
+				end
+			end
+		end
+		return nil
+	end
+
+	local function inspectLootGuiSlots(lootGui: Instance?): ({ [number]: boolean }, { [number]: GuiButton })
+		local uiLocked: { [number]: boolean } = {}
+		local uiInsertBtns: { [number]: GuiButton } = {}
+		if not lootGui or not isGuiChainVisible(lootGui, nil) then
+			return uiLocked, uiInsertBtns
+		end
+		for _, desc in ipairs(lootGui:GetDescendants()) do
+			local slotIdx = parseSlotIndex(desc.Name)
+			if slotIdx and slotIdx >= 1 and slotIdx <= 12 and desc:IsA("GuiObject") and desc.Visible then
+				local sawInsertBtn: GuiButton? = nil
+				local sawUnlockText = false
+				local sawActionText = false
+				for _, childDesc in ipairs(desc:GetDescendants()) do
+					if childDesc:IsA("GuiButton") and isGuiChainVisible(childDesc, desc) then
+						local t = string.lower(resolveUiElementText(childDesc))
+						if string.find(t, "insert", 1, true) then
+							sawInsertBtn = childDesc
+							sawActionText = true
+						elseif string.find(t, "unlock", 1, true) then
+							sawUnlockText = true
+						elseif string.find(t, "open", 1, true) then
+							sawActionText = true
+						end
+					elseif childDesc:IsA("TextLabel") and isGuiChainVisible(childDesc, desc) then
+						local t = string.lower(childDesc.Text or "")
+						if string.find(t, "unlock", 1, true) then
+							sawUnlockText = true
+						elseif string.find(t, "open", 1, true) or string.find(t, "pick", 1, true) then
+							sawActionText = true
+						end
+					end
+				end
+				if sawInsertBtn then
+					uiInsertBtns[slotIdx] = sawInsertBtn
+					uiLocked[slotIdx] = false
+				elseif sawUnlockText then
+					uiLocked[slotIdx] = true
+				elseif sawActionText then
+					uiLocked[slotIdx] = false
+				end
+				if slotIdx > highestKnownSlot then
+					highestKnownSlot = slotIdx
+				end
+			end
+		end
+		return uiLocked, uiInsertBtns
+	end
+
 	local function getLootSnapshot()
 		local progCtrl = GameBridge:GetController("Progression/ProgressionController", false)
 		local storeState: any = nil
@@ -2712,6 +2900,7 @@ local ProgressionLoot = (function()
 		local lootBoxes = GameBridge:GetDataKey("LootBoxes")
 		local lootSlotsMod = GameBridge:GetSharedData("Progression/LootSlots")
 		local bonusSlots = GameBridge:GetDataKey("BonusLootSlots") or 0
+		local modTotal = (type(lootSlotsMod) == "table" and type(lootSlotsMod.Total) == "number") and lootSlotsMod.Total or 0
 		local unlockedVal: number? = nil
 		if type(lootSlotsMod) == "table" and type(lootSlotsMod.Unlocked) == "function" then
 			local okU, resU = pcall(lootSlotsMod.Unlocked, bonusSlots)
@@ -2719,13 +2908,28 @@ local ProgressionLoot = (function()
 				unlockedVal = resU
 			end
 		end
+		local fallbackTotal = math.max(6, modTotal, highestKnownSlot)
 		local unlocked = unlockedVal
 			or (storeState and tonumber(storeState.unlockedSlots))
-			or math.clamp(2 + (tonumber(bonusSlots) or 0), 2, 4)
+			or math.clamp(2 + (tonumber(bonusSlots) or 0), 2, fallbackTotal)
 
 		local pdSlots = (type(lootBoxes) == "table" and type(lootBoxes.LootSlots) == "table") and lootBoxes.LootSlots or nil
 		local storeSlots = (storeState and type(storeState.lootSlots) == "table") and storeState.lootSlots or nil
 		local preferPopupCache = (lastPopupResultAt > lastDataSyncAt) and (os.clock() - lastPopupResultAt <= 0.8)
+		local lootGui = findLootScreenGui()
+		local uiLocked, uiInsertBtns = inspectLootGuiSlots(lootGui)
+
+		for _, tbl in ipairs({ pdSlots, storeSlots, cachedLootSlots }) do
+			if type(tbl) == "table" then
+				for k, _ in pairs(tbl) do
+					local idx = parseSlotIndex(k)
+					if idx and idx > highestKnownSlot then
+						highestKnownSlot = idx
+					end
+				end
+			end
+		end
+		local totalSlots = math.max(fallbackTotal, unlocked, highestKnownSlot)
 
 		local emptySlots: { number } = {}
 		local readyOpenSlots: { number } = {}
@@ -2733,8 +2937,9 @@ local ProgressionLoot = (function()
 		local countingCount = 0
 		local maxRemainingSec = 0
 		local nowServer = math.floor(Workspace:GetServerTimeNow())
+		local nowClock = os.clock()
 
-		for i = 1, unlocked do
+		for i = 1, totalSlots do
 			local slotData: any = nil
 			if preferPopupCache and type(cachedLootSlots[i]) == "table" then
 				slotData = table.clone(cachedLootSlots[i])
@@ -2750,8 +2955,9 @@ local ProgressionLoot = (function()
 				if type(rawSt) == "table" then
 					slotData = table.clone(rawSt)
 				end
-			elseif slotData and storeSlots and type(storeSlots[i]) == "table" then
-				if storeSlots[i].PointsPending == true and slotData.PointsPending == nil then
+			elseif slotData and storeSlots then
+				local rawSt = storeSlots[i] or storeSlots["Slot" .. tostring(i)]
+				if type(rawSt) == "table" and rawSt.PointsPending == true and slotData.PointsPending == nil then
 					slotData.PointsPending = true
 				end
 			end
@@ -2759,19 +2965,31 @@ local ProgressionLoot = (function()
 				slotData = cachedLootSlots[i]
 			end
 
-			if type(slotData) ~= "table" or type(slotData.Id) ~= "string" or slotData.Id == "" then
-				table.insert(emptySlots, i)
-			elseif slotData.PointsPending == true then
-				table.insert(pendingPickSlots, i)
-			else
-				local readyAt = tonumber(slotData.ReadyAt) or 0
-				if slotData.Ready == true or readyAt <= nowServer then
-					table.insert(readyOpenSlots, i)
+			if type(slotData) == "table" and type(slotData.Id) == "string" and slotData.Id ~= "" then
+				if slotData.PointsPending == true then
+					table.insert(pendingPickSlots, i)
 				else
-					countingCount += 1
-					local rem = readyAt - nowServer
-					if rem > maxRemainingSec then
-						maxRemainingSec = rem
+					local readyAt = tonumber(slotData.ReadyAt) or 0
+					if slotData.Ready == true or readyAt <= nowServer then
+						table.insert(readyOpenSlots, i)
+					else
+						countingCount += 1
+						local rem = readyAt - nowServer
+						if rem > maxRemainingSec then
+							maxRemainingSec = rem
+						end
+					end
+				end
+			else
+				local isLocked = (rejectedLockedSlots[i] ~= nil and nowClock < rejectedLockedSlots[i])
+					or (uiLocked[i] == true)
+					or (type(slotData) == "table" and slotData.Locked == true)
+				if not isLocked then
+					local definitelyUnlocked = (uiInsertBtns[i] ~= nil)
+						or (i <= unlocked and uiLocked[i] ~= true)
+						or (type(slotData) == "table" and slotData.Locked == false)
+					if definitelyUnlocked then
+						table.insert(emptySlots, i)
 					end
 				end
 			end
@@ -2861,18 +3079,51 @@ local ProgressionLoot = (function()
 			or GameBridge:TryRequireControllerTimed("Progression/RevealWorld", false, 0.2)
 	end
 
-	function ProgMod:SkipRevealAnimation(): boolean
+	function ProgMod:SkipRevealAnimation(): (boolean, boolean)
 		local skipped = false
+		local waitingBatch = false
 		local progCtrl = GameBridge:GetCachedController("Progression/ProgressionController", false)
 		local storeState = (type(progCtrl) == "table" and type(progCtrl.LootStore) == "table" and type(progCtrl.LootStore.GetState) == "function")
 			and progCtrl.LootStore:GetState()
 			or nil
+		local lootGui = findLootScreenGui()
 		local oq = getOpenQueueMod()
 		local isBusy = type(oq) == "table" and type(oq.Busy) == "function" and oq.Busy() == true
-		local isRevealOpen = type(storeState) == "table" and (storeState.revealOpen == true or type(storeState.reveal) == "table")
+		local isRevealTable = type(storeState) == "table" and type(storeState.reveal) == "table"
+		local isRevealOpen = type(storeState) == "table" and (storeState.revealOpen == true or isRevealTable)
+		local isSummary = isRevealTable and storeState.reveal.Summary == true
 
+		-- First always fire SKIP & GIVE POINT on active reveal so OpenAll jumps to Summary and claims points
 		if isBusy or isRevealOpen then
+			if type(storeState) == "table" and type(storeState.skipQueue) == "function" then
+				pcall(storeState.skipQueue)
+			end
+			local skipBtn = findLootGuiButton(lootGui, "^skip$")
+			if skipBtn then
+				fireGuiButton(skipBtn)
+			end
+			local giveBtn = findLootGuiButton(lootGui, "give%s*point")
+			if giveBtn then
+				fireGuiButton(giveBtn)
+			end
+
+			local readyNow = getLootSnapshot()
+			local stillBatchOpening = isBusy and not isSummary and #readyNow > 0 and os.clock() < openAllInFlightUntil
+			if stillBatchOpening then
+				-- Keep OpenAll batch running while skipping animations until Summary renders
+				waitingBatch = true
+				return false, true
+			end
+
 			skipped = true
+			openAllInFlightUntil = 0
+			if type(storeState) == "table" and type(storeState.collectReveal) == "function" then
+				pcall(storeState.collectReveal, "Close")
+			end
+			local collectBtn = findLootGuiButton(lootGui, "^collect$")
+			if collectBtn then
+				fireGuiButton(collectBtn)
+			end
 			if type(oq) == "table" and type(oq.Cancel) == "function" then
 				pcall(oq.Cancel)
 			end
@@ -2890,7 +3141,7 @@ local ProgressionLoot = (function()
 				pcall(rw.End)
 			end
 		end
-		return skipped
+		return skipped, waitingBatch
 	end
 
 	function ProgMod:GetLootSummary(): (number, number, { number }, { { Id: string, Count: number } }, number, number)
@@ -3001,11 +3252,51 @@ local ProgressionLoot = (function()
 		return opened
 	end
 
+	local function triggerNativeOpenAll(storeState: any): (boolean, string)
+		local lootGui = findLootScreenGui()
+		local oq = getOpenQueueMod()
+		local openAllBtn = findLootGuiButton(lootGui, "^open%s*all")
+		if openAllBtn and fireGuiButton(openAllBtn) then
+			local nowSt = (type(storeState) == "table" and storeState) or nil
+			local progCtrl = GameBridge:GetCachedController("Progression/ProgressionController", false)
+			if type(progCtrl) == "table" and type(progCtrl.LootStore) == "table" then
+				nowSt = progCtrl.LootStore:GetState()
+			end
+			local busy = (type(oq) == "table" and type(oq.Busy) == "function" and oq.Busy() == true)
+				or (type(nowSt) == "table" and nowSt.revealOpen == true)
+			if busy then
+				openAllInFlightUntil = os.clock() + 1.2
+				if type(nowSt) == "table" and type(nowSt.skipQueue) == "function" then
+					pcall(nowSt.skipQueue)
+				end
+				return true, "Triggered OPEN ALL button"
+			end
+		end
+		if type(storeState) == "table" and type(storeState.openAll) == "function" then
+			pcall(storeState.openAll)
+			local progCtrl = GameBridge:GetCachedController("Progression/ProgressionController", false)
+			local afterSt = (type(progCtrl) == "table" and type(progCtrl.LootStore) == "table") and progCtrl.LootStore:GetState() or storeState
+			local busy = (type(oq) == "table" and type(oq.Busy) == "function" and oq.Busy() == true)
+				or (type(afterSt) == "table" and afterSt.revealOpen == true)
+			if busy then
+				openAllInFlightUntil = os.clock() + 1.2
+				if type(afterSt) == "table" and type(afterSt.skipQueue) == "function" then
+					pcall(afterSt.skipQueue)
+				end
+				return true, "Triggered LootStore.openAll"
+			end
+		end
+		return false, "native openAll inactive"
+	end
+
 	function ProgMod:OpenAllReadyInstant(allowAutoPick: boolean?): (boolean, string)
 		ensurePopupListener()
-		self:SkipRevealAnimation()
+		local _, waitingBatch = self:SkipRevealAnimation()
+		if waitingBatch then
+			return true, "OPEN ALL batch finishing + skipping reveal..."
+		end
 
-		local readyOpenSlots, pendingPickSlots = getLootSnapshot()
+		local readyOpenSlots, pendingPickSlots, _, _, _, storeState = getLootSnapshot()
 		local doPick = (allowAutoPick == true) or autoPickPointEnabled or autoTurboCratesEnabled or instantSkipAnimEnabled
 
 		local claimedNow = 0
@@ -3013,6 +3304,29 @@ local ProgressionLoot = (function()
 			local okPick = self:ClaimPendingPoints(nil, true)
 			if okPick then
 				claimedNow = #pendingPickSlots
+			end
+		end
+
+		local openAllBtn = findLootGuiButton(findLootScreenGui(), "^open%s*all")
+		if #readyOpenSlots >= 2 or openAllBtn ~= nil then
+			local okAll, allMsg = triggerNativeOpenAll(storeState)
+			if okAll then
+				if not autoTurboCratesEnabled and not instantSkipAnimEnabled then
+					task.spawn(function()
+						local deadline = os.clock() + 3.0
+						while running and os.clock() < deadline do
+							local doneSkip = self:SkipRevealAnimation()
+							self:ClaimPendingPoints(nil, true)
+							if doneSkip then
+								task.wait(0.08)
+								self:ClaimPendingPoints(nil, true)
+								break
+							end
+							task.wait(0.06)
+						end
+					end)
+				end
+				return true, string.format("%s (%d crates)", allMsg, math.max(#readyOpenSlots, 2))
 			end
 		end
 
@@ -3236,21 +3550,30 @@ local ProgressionLoot = (function()
 		local now = os.clock()
 
 		local cancelledReveal = false
+		local waitingBatch = false
 		if instantSkipAnimEnabled or autoTurboCratesEnabled then
-			cancelledReveal = ProgMod:SkipRevealAnimation()
+			cancelledReveal, waitingBatch = ProgMod:SkipRevealAnimation()
 		end
 
-		local readyOpenSlots, pendingPickSlots, _, emptySlots, availList, _, countingCount, maxRemainingSec = getLootSnapshot()
+		local readyOpenSlots, pendingPickSlots, _, emptySlots, availList, storeState, countingCount, maxRemainingSec = getLootSnapshot()
 
 		if #pendingPickSlots > 0 and (autoPickPointEnabled or autoTurboCratesEnabled or instantSkipAnimEnabled) then
 			ProgMod:ClaimPendingPoints(nil, true)
 		end
 
-		if (autoTurboCratesEnabled or cancelledReveal) and #readyOpenSlots > 0 then
-			fireOpenSlotsInstant(readyOpenSlots, true)
+		local openAllBtnPresent = findLootGuiButton(findLootScreenGui(), "^open%s*all") ~= nil
+		if not waitingBatch and (autoTurboCratesEnabled or cancelledReveal) and (#readyOpenSlots > 0 or openAllBtnPresent) then
+			if #readyOpenSlots >= 2 or openAllBtnPresent then
+				local okAll = triggerNativeOpenAll(storeState)
+				if not okAll and #readyOpenSlots > 0 then
+					fireOpenSlotsInstant(readyOpenSlots, true)
+				end
+			else
+				fireOpenSlotsInstant(readyOpenSlots, true)
+			end
 		end
 
-		if autoTurboCratesEnabled then
+		if autoTurboCratesEnabled and not waitingBatch then
 			if #emptySlots > 0 and #availList > 0 then
 				ProgMod:InsertAllAvailableCrates()
 			end
