@@ -2423,6 +2423,22 @@ local ProgressionLoot = (function()
 		end
 	end
 
+	function ProgMod:SetAutoChestFarm(enabled: boolean)
+		local on = (enabled == true)
+		autoCratesEnabled = false
+		autoTurboCratesEnabled = on
+		instantSkipAnimEnabled = on
+		autoPickPointEnabled = on
+		if on then
+			if scheduleTurboStep then
+				scheduleTurboStep()
+			end
+		else
+			openAllInFlightUntil = 0
+			hourglassWaitUntil = 0
+		end
+	end
+
 	function ProgMod:SetInstantSkipCrateAnim(enabled: boolean)
 		instantSkipAnimEnabled = enabled == true
 		if instantSkipAnimEnabled and scheduleTurboStep then
@@ -4765,10 +4781,7 @@ local function getDefaultFeatureStates()
 		AutoPickAugment = false,
 		AutoRevive = false,
 		AutoUpgrade = false,
-		AutoCrates = false,
-		AutoTurboCrates = false,
-		InstantSkipCrateAnim = false,
-		AutoPickLootPoint = true,
+		AutoChestFarm = false,
 		AutoAugmentClaim = false,
 		AutoQuests = false,
 		CustomWalkSpeed = false,
@@ -4824,10 +4837,7 @@ local function applyFeatureStatesToModules()
 	ProgressionLoot:SetPointTargetAgent(featureStates.PointTargetAgent)
 	ProgressionLoot:SetCratePriority(featureStates.CratePriority)
 	ProgressionLoot:SetAutoUpgrade(featureStates.AutoUpgrade)
-	ProgressionLoot:SetAutoCrates(featureStates.AutoCrates)
-	ProgressionLoot:SetAutoTurboCrates(featureStates.AutoTurboCrates)
-	ProgressionLoot:SetInstantSkipCrateAnim(featureStates.InstantSkipCrateAnim)
-	ProgressionLoot:SetAutoPickPoint(featureStates.AutoPickLootPoint)
+	ProgressionLoot:SetAutoChestFarm(featureStates.AutoChestFarm)
 	ProgressionLoot:SetAutoAugmentClaim(featureStates.AutoAugmentClaim)
 
 	QuestsShop:SetAutoQuests(featureStates.AutoQuests)
@@ -5334,110 +5344,17 @@ buildTabSafe(tabUpgrades, "Upgrades & Loot", function(Tab)
 		end,
 	})
 
-	uiControls.AutoCrates = Tab:CreateToggle({
-		Name = "Auto Insert & Open Ready Crates",
-		Description = "Fills all empty slots by Crate Priority, instant-opens ready crates, and claims points",
-		CurrentValue = featureStates.AutoCrates,
+	uiControls.AutoChestFarm = Tab:CreateToggle({
+		Name = "Auto Chest Farm (Full + Hourglass + Open All)",
+		Description = "Fills full unlocked slots, bursts Cursed Hourglasses, triggers Open All, skips reveal/card-flip & gives points continuously",
+		CurrentValue = featureStates.AutoChestFarm,
 		Callback = function(on: boolean)
 			if _isResetting then return end
-			featureStates.AutoCrates = (on == true)
-			ProgressionLoot:SetAutoCrates(on)
-			notify("Auto Crates", on and "Enabled" or "Disabled", on and COLOR_OK or COLOR_ERR, 2)
-		end,
-	})
-
-	uiControls.AutoTurboCrates = Tab:CreateToggle({
-		Name = "Auto Turbo Chest (Full + Hourglass + Skip)",
-		Description = "Fills full unlocked slots, bursts Cursed Hourglasses, instant-opens all, skips card flip & gives points nonstop",
-		CurrentValue = featureStates.AutoTurboCrates,
-		Callback = function(on: boolean)
-			if _isResetting then return end
-			featureStates.AutoTurboCrates = (on == true)
-			ProgressionLoot:SetAutoTurboCrates(on)
+			featureStates.AutoChestFarm = (on == true)
+			ProgressionLoot:SetAutoChestFarm(on)
 			progStatusPara:Set({ Content = ProgressionLoot:GetStatusText() })
-			notify("Turbo Chest Cycle", on and "Running Nonstop" or "Stopped", on and COLOR_OK or COLOR_ERR, 2)
+			notify("Auto Chest Farm", on and "Enabled" or "Disabled", on and COLOR_OK or COLOR_ERR, 2)
 		end,
-	})
-
-	uiControls.InstantSkipCrateAnim = Tab:CreateToggle({
-		Name = "Instant Skip Card Flip & Auto Give Point",
-		Description = "Immediately cancels reveal/card-flip animations in Loot UI and sends pending points continuously",
-		CurrentValue = featureStates.InstantSkipCrateAnim,
-		Callback = function(on: boolean)
-			if _isResetting then return end
-			featureStates.InstantSkipCrateAnim = (on == true)
-			ProgressionLoot:SetInstantSkipCrateAnim(on)
-			notify("Instant Reveal Skip", on and "Enabled" or "Disabled", on and COLOR_OK or COLOR_ERR, 2)
-		end,
-	})
-
-	uiControls.AutoPickLootPoint = Tab:CreateToggle({
-		Name = "Auto Pick Crate Points",
-		Description = "Sends crate Skill Points to Target Point Character automatically",
-		CurrentValue = featureStates.AutoPickLootPoint,
-		Callback = function(on: boolean)
-			if _isResetting then return end
-			featureStates.AutoPickLootPoint = (on == true)
-			ProgressionLoot:SetAutoPickPoint(on)
-			progStatusPara:Set({ Content = ProgressionLoot:GetStatusText() })
-			notify("Point Auto-Pick", on and "Enabled" or "Disabled", on and COLOR_OK or COLOR_ERR, 2)
-		end,
-	})
-
-	Tab:CreateButtonRow({
-		Height = 36,
-		Buttons = {
-			{
-				Text = "Instant Open All",
-				Color = COLOR_OK,
-				Callback = function()
-					local ok, msg = ProgressionLoot:OpenAllReadyInstant(true)
-					progStatusPara:Set({ Content = ProgressionLoot:GetStatusText() })
-					notify("Loot Crates", msg, ok and COLOR_OK or COLOR_WARN, 2.5)
-				end,
-			},
-			{
-				Text = "Claim Pending Points",
-				Color = COLOR_PURPLE,
-				Callback = function()
-					local ok, msg = ProgressionLoot:ClaimPendingPoints(nil, false)
-					progStatusPara:Set({ Content = ProgressionLoot:GetStatusText() })
-					notify("Crate Points", msg, ok and COLOR_OK or COLOR_WARN, 2.5)
-				end,
-			},
-		},
-	})
-
-	Tab:CreateButtonRow({
-		Height = 36,
-		Buttons = {
-			{
-				Text = "Fill All Slots",
-				Color = COLOR_FROST,
-				Callback = function()
-					local ok, msg = ProgressionLoot:InsertAllAvailableCrates()
-					progStatusPara:Set({ Content = ProgressionLoot:GetStatusText() })
-					notify("Loot Crates", msg, ok and COLOR_OK or COLOR_WARN, 2.5)
-				end,
-			},
-			{
-				Text = "Hourglass Burst",
-				Color = COLOR_WARN,
-				Callback = function()
-					local ok, msg = ProgressionLoot:UseHourglassBurst(true)
-					progStatusPara:Set({ Content = ProgressionLoot:GetStatusText() })
-					notify("Cursed Hourglass", msg, ok and COLOR_OK or COLOR_WARN, 2.5)
-				end,
-			},
-			{
-				Text = "Open Loot UI",
-				Color = COLOR_INFO,
-				Callback = function()
-					local ok, msg = ProgressionLoot:OpenLootChestUI()
-					notify("Loot Chest", msg, ok and COLOR_OK or COLOR_WARN, 2)
-				end,
-			},
-		},
 	})
 
 	Tab:CreateSection("Augment Index")
@@ -6048,10 +5965,7 @@ local function resetAllFeaturesToDefault(reason: string?)
 		AutoPickAugment = false,
 		AutoRevive = false,
 		AutoUpgrade = false,
-		AutoCrates = false,
-		AutoTurboCrates = false,
-		InstantSkipCrateAnim = false,
-		AutoPickLootPoint = true,
+		AutoChestFarm = false,
 		AutoAugmentClaim = false,
 		AutoQuests = false,
 		WalkSpeedToggle = false,
