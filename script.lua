@@ -36,14 +36,132 @@ local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 15)
 
 --==================================================
--- ICON CONFIG (Lightweight Lucide / Optional Custom Asset)
+-- ICON CONFIG (Embedded 128x128 Transparent PNG + Optional Asset ID)
 --==================================================
--- Note: Local PC paths do not load inside mobile executors like DeltaX.
--- Using WindUI's built-in "snowflake" icon by default ensures 0-latency & full cross-platform compatibility.
--- If you upload the snowflake PNG to Roblox Creator Hub, replace with "rbxassetid://YOUR_ASSET_ID".
 local MENU_TITLE = "ZeroSnow"
-local MENU_ICON = "snowflake"
 local MENU_VERSION = "v1.0.0"
+local CUSTOM_ASSET_ID = "" -- Optional: set "rbxassetid://YOUR_ID" to override embedded PNG
+
+local ICON_B64 = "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"
+
+local function decodeBase64(b64)
+    local cryptLib = _env.crypt or crypt
+    if type(cryptLib) == "table" then
+        if type(cryptLib.base64decode) == "function" then
+            local ok, res = pcall(cryptLib.base64decode, b64)
+            if ok and type(res) == "string" and #res > 0 then return res end
+        elseif type(cryptLib.base64) == "table" and type(cryptLib.base64.decode) == "function" then
+            local ok, res = pcall(cryptLib.base64.decode, b64)
+            if ok and type(res) == "string" and #res > 0 then return res end
+        end
+    end
+    local b64Lib = _env.base64 or base64
+    if type(b64Lib) == "table" and type(b64Lib.decode) == "function" then
+        local ok, res = pcall(b64Lib.decode, b64)
+        if ok and type(res) == "string" and #res > 0 then return res end
+    end
+    local b64Fn = _env.base64_decode or base64_decode
+    if type(b64Fn) == "function" then
+        local ok, res = pcall(b64Fn, b64)
+        if ok and type(res) == "string" and #res > 0 then return res end
+    end
+    if not bit32 then return nil end
+
+    local alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local map = {}
+    for i = 1, 64 do
+        map[string.byte(alpha, i)] = i - 1
+    end
+    local clean = string.gsub(b64, "[^%w%+/=]", "")
+    local out = table.create(math.ceil(#clean * 0.75))
+    local outIdx = 0
+    for i = 1, #clean, 4 do
+        local c1 = string.byte(clean, i)
+        local c2 = string.byte(clean, i + 1)
+        local c3 = string.byte(clean, i + 2)
+        local c4 = string.byte(clean, i + 3)
+        local a = map[c1]
+        local b = map[c2]
+        if not a or not b then break end
+        local c = map[c3]
+        local d = map[c4]
+        local n = a * 262144 + b * 4096 + (c or 0) * 64 + (d or 0)
+        outIdx = outIdx + 1
+        if c and d then
+            out[outIdx] = string.char(
+                bit32.band(bit32.rshift(n, 16), 255),
+                bit32.band(bit32.rshift(n, 8), 255),
+                bit32.band(n, 255)
+            )
+        elseif c then
+            out[outIdx] = string.char(
+                bit32.band(bit32.rshift(n, 16), 255),
+                bit32.band(bit32.rshift(n, 8), 255)
+            )
+        else
+            out[outIdx] = string.char(bit32.band(bit32.rshift(n, 16), 255))
+        end
+    end
+    return table.concat(out)
+end
+
+local function resolveMenuIcon()
+    if CUSTOM_ASSET_ID ~= "" then
+        return CUSTOM_ASSET_ID, true
+    end
+    local assetFn = (type(getcustomasset) == "function" and getcustomasset)
+        or (type(getsynasset) == "function" and getsynasset)
+    local writeFn = type(writefile) == "function" and writefile
+    if not assetFn or not writeFn then
+        return "snowflake", false
+    end
+
+    local folder = "ZeroSnow"
+    local iconPath = folder .. "/zerosnow_icon_128.png"
+    local canUseFolder = true
+    if type(isfolder) == "function" and type(makefolder) == "function" then
+        if not isfolder(folder) then
+            canUseFolder = pcall(makefolder, folder)
+        end
+    end
+    if not canUseFolder then
+        iconPath = "zerosnow_icon_128.png"
+    end
+
+    local function ensureIconFile(path)
+        if type(isfile) == "function" and type(readfile) == "function" then
+            local okRead, existing = pcall(function()
+                if isfile(path) then return readfile(path) end
+                return nil
+            end)
+            if okRead and type(existing) == "string" and #existing == 9906 then
+                return true
+            end
+        end
+        local raw = decodeBase64(ICON_B64)
+        if not raw or #raw ~= 9906 then
+            return false
+        end
+        return pcall(writeFn, path, raw)
+    end
+
+    local written = ensureIconFile(iconPath)
+    if not written and iconPath ~= "zerosnow_icon_128.png" then
+        iconPath = "zerosnow_icon_128.png"
+        written = ensureIconFile(iconPath)
+    end
+    if not written then
+        return "snowflake", false
+    end
+
+    local okAsset, uri = pcall(assetFn, iconPath)
+    if okAsset and type(uri) == "string" and uri ~= "" then
+        return uri, true
+    end
+    return "snowflake", false
+end
+
+local MENU_ICON, IS_CUSTOM_IMAGE = resolveMenuIcon()
 
 --==================================================
 -- LOAD WINDUI
@@ -1459,7 +1577,188 @@ pcall(function()
     })
 end)
 
--- TAB 1: COMBAT
+if IS_CUSTOM_IMAGE then
+    local function patchIconInstance(img)
+        img.Image = MENU_ICON
+        img.ImageColor3 = Color3.new(1, 1, 1)
+        img.ImageTransparency = 0
+        img.ImageRectSize = Vector2.zero
+        img.ImageRectOffset = Vector2.zero
+        img.ScaleType = Enum.ScaleType.Fit
+        img.Visible = true
+    end
+
+    local function syncWindUIIcon()
+        if not Running then return end
+        local roots = {}
+        if type(gethui) == "function" then
+            local okG, g = pcall(gethui)
+            if okG and g then table.insert(roots, g) end
+        end
+        pcall(function() table.insert(roots, safeService("CoreGui")) end)
+        if PlayerGui then table.insert(roots, PlayerGui) end
+
+        for _, root in ipairs(roots) do
+            if root then
+                pcall(function()
+                    for _, gui in ipairs(root:GetChildren()) do
+                        if gui:IsA("ScreenGui") and gui.Name ~= "ZeroSnow_ESP" and gui.Name ~= "ZeroSnowFastTest" then
+                            local hasMenuTitle = false
+                            for _, desc in ipairs(gui:GetDescendants()) do
+                                if desc:IsA("ImageLabel") and desc.Image == MENU_ICON then
+                                    patchIconInstance(desc)
+                                elseif desc:IsA("TextLabel") and desc.Text == MENU_TITLE then
+                                    hasMenuTitle = true
+                                end
+                            end
+                            if hasMenuTitle then
+                                for _, desc in ipairs(gui:GetDescendants()) do
+                                    if desc:IsA("TextLabel") and desc.Text == MENU_TITLE and desc.Parent then
+                                        local parent = desc.Parent
+                                        for _, sib in ipairs(parent:GetChildren()) do
+                                            if sib:IsA("ImageLabel") and sib.Name ~= "Shadow" and (sib.Image == "" or sib.Image == MENU_ICON) and sib.AbsoluteSize.X <= 64 then
+                                                patchIconInstance(sib)
+                                            end
+                                        end
+                                        if parent.Parent then
+                                            for _, sib in ipairs(parent.Parent:GetChildren()) do
+                                                if sib:IsA("ImageLabel") and sib.Name ~= "Shadow" and (sib.Image == "" or sib.Image == MENU_ICON) and sib.AbsoluteSize.X > 0 and sib.AbsoluteSize.X <= 64 then
+                                                    patchIconInstance(sib)
+                                                end
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end)
+            end
+        end
+    end
+
+    task.defer(syncWindUIIcon)
+    task.delay(0.3, syncWindUIIcon)
+    task.delay(1.0, syncWindUIIcon)
+end
+
+-- TAB 1: FARM
+local FarmTab = Window:Tab({ Title = "Farm", Icon = "compass" })
+
+local QuestSec = FarmTab:Section({ Title = "Auto Quest (Missions & Story)", Opened = true })
+QuestSec:Toggle({
+    Title = "Auto Quest",
+    Desc = "Completes Jujutsu Tech Missions & Story Quests safely (ignores Civilians).",
+    Value = false,
+    Callback = function(v)
+        Config.AutoQuest = v
+    end,
+})
+QuestSec:Dropdown({
+    Title = "Quest Mode",
+    Values = { "Both", "Missions Only", "Story Only" },
+    Value = "Both",
+    Multi = false,
+    Callback = function(v)
+        Config.QuestMode = v
+    end,
+})
+QuestSec:Toggle({
+    Title = "Auto Clock-In Phone",
+    Value = true,
+    Callback = function(v)
+        Config.AutoClockIn = v
+    end,
+})
+QuestSec:Toggle({
+    Title = "Auto Answer Ijichi Call",
+    Value = true,
+    Callback = function(v)
+        Config.AutoAnswerCall = v
+    end,
+})
+QuestSec:Toggle({
+    Title = "Auto Advance Story Dialogue",
+    Value = true,
+    Callback = function(v)
+        Config.AutoAdvanceDialogue = v
+    end,
+})
+QuestSec:Button({
+    Title = "Manual Clock In / Out",
+    Desc = "Toggles Phone Jujutsu Tech work status.",
+    Icon = "phone",
+    Callback = function()
+        if PhoneRemote then
+            local state = LocalPlayer:GetAttribute("PhoneState")
+            pcall(function()
+                PhoneRemote:FireServer(state == "waiting" and "Out" or "In")
+            end)
+        end
+    end,
+})
+
+FarmTab:Divider()
+
+local FarmSec = FarmTab:Section({ Title = "Auto Farm & Drops", Opened = true })
+FarmSec:Toggle({
+    Title = "Auto Farm Hostiles / Curses",
+    Desc = "Automatically farms nearest curse, curse user, or boss.",
+    Value = false,
+    Callback = function(v)
+        Config.AutoFarmHostiles = v
+    end,
+})
+FarmSec:Toggle({
+    Title = "Auto Collect LootBags & Drops",
+    Value = false,
+    Callback = function(v)
+        Config.AutoCollectLoot = v
+    end,
+})
+FarmSec:Toggle({
+    Title = "Auto Absorb Cursed Orbs",
+    Value = false,
+    Callback = function(v)
+        Config.AutoAbsorb = v
+    end,
+})
+FarmSec:Dropdown({
+    Title = "Travel Method",
+    Values = { "Tween", "Instant CFrame" },
+    Value = "Tween",
+    Multi = false,
+    Callback = function(v)
+        Config.MoveMode = v
+    end,
+})
+FarmSec:Slider({
+    Title = "Travel Speed",
+    Step = 10,
+    Value = { Min = 40, Max = 350, Default = 140 },
+    Callback = function(v)
+        Config.MoveSpeed = tonumber(v) or 140
+    end,
+})
+FarmSec:Dropdown({
+    Title = "Farm Position",
+    Values = { "Behind", "Above" },
+    Value = "Behind",
+    Multi = false,
+    Callback = function(v)
+        Config.FarmOffsetMode = v
+    end,
+})
+FarmSec:Slider({
+    Title = "Farm Offset (Studs)",
+    Step = 0.5,
+    Value = { Min = 3, Max = 10, Default = 5.5 },
+    Callback = function(v)
+        Config.FarmDistance = tonumber(v) or 5.5
+    end,
+})
+
+-- TAB 2: COMBAT
 local CombatTab = Window:Tab({ Title = "Combat", Icon = "swords" })
 
 local ParrySec = CombatTab:Section({ Title = "Auto Parry Engine", Opened = true })
@@ -1532,25 +1831,33 @@ ParrySec:Toggle({
 
 CombatTab:Divider()
 
-local AttackSec = CombatTab:Section({ Title = "Fast Input & Long Attack (Reach Snap)", Opened = true })
+local AttackSec = CombatTab:Section({ Title = "Auto M1 & Attack Assist", Opened = true })
 AttackSec:Paragraph({
-    Title = "Server Validation Info",
-    Desc = "Damage & melee cooldowns are server-checked. Fast Attack optimizes M1 packet cadence & weaves Critical/Skills; Long Attack snaps behind target or Aim-locks ranged weapons.",
+    Title = "Server Limit Notice",
+    Desc = "Swing speed & cooldowns are server-checked (~1-2 hits/s). Auto M1 removes manual hold delay and pairs with Aim-Lock, Target Magnet, Critical, and Skills.",
 })
 AttackSec:Toggle({
-    Title = "Fast Attack (Packet Input Cadence)",
-    Desc = "Sends EntityPacket M1 faster than default 0.1s hold loop.",
+    Title = "Auto M1 (Packet Input)",
+    Desc = "Automatically swings at max allowed server cadence without holding click.",
     Value = false,
     Callback = function(v)
         Config.FastAttack = v
     end,
 })
 AttackSec:Slider({
-    Title = "Attack Cadence (ms)",
+    Title = "Input Cadence (ms)",
     Step = 10,
     Value = { Min = 40, Max = 180, Default = 60 },
     Callback = function(v)
         Config.FastAttackDelay = (tonumber(v) or 60) / 1000
+    end,
+})
+AttackSec:Toggle({
+    Title = "Auto Aim Target",
+    Desc = "Locks aim and faces nearest hostile while attacking.",
+    Value = true,
+    Callback = function(v)
+        Config.AutoAim = v
     end,
 })
 AttackSec:Toggle({
@@ -1608,127 +1915,10 @@ AttackSec:Toggle({
         Config.AutoExecute = v
     end,
 })
-AttackSec:Toggle({
-    Title = "Auto Absorb Cursed Orbs",
-    Value = false,
-    Callback = function(v)
-        Config.AutoAbsorb = v
-    end,
-})
 
--- TAB 2: QUESTS & FARM
-local QuestTab = Window:Tab({ Title = "Quests", Icon = "compass" })
+CombatTab:Divider()
 
-local QuestSec = QuestTab:Section({ Title = "Auto Quest (Missions & Story)", Opened = true })
-QuestSec:Toggle({
-    Title = "Auto Quest",
-    Desc = "Completes Jujutsu Tech Missions & Story Quests safely (ignores Civilians).",
-    Value = false,
-    Callback = function(v)
-        Config.AutoQuest = v
-    end,
-})
-QuestSec:Dropdown({
-    Title = "Quest Mode",
-    Values = { "Both", "Missions Only", "Story Only" },
-    Value = "Both",
-    Multi = false,
-    Callback = function(v)
-        Config.QuestMode = v
-    end,
-})
-QuestSec:Toggle({
-    Title = "Auto Clock-In Phone",
-    Value = true,
-    Callback = function(v)
-        Config.AutoClockIn = v
-    end,
-})
-QuestSec:Toggle({
-    Title = "Auto Answer Ijichi Call",
-    Value = true,
-    Callback = function(v)
-        Config.AutoAnswerCall = v
-    end,
-})
-QuestSec:Toggle({
-    Title = "Auto Advance Story Dialogue",
-    Value = true,
-    Callback = function(v)
-        Config.AutoAdvanceDialogue = v
-    end,
-})
-QuestSec:Button({
-    Title = "Manual Clock In / Out",
-    Desc = "Toggles Phone Jujutsu Tech work status.",
-    Icon = "phone",
-    Callback = function()
-        if PhoneRemote then
-            local state = LocalPlayer:GetAttribute("PhoneState")
-            pcall(function()
-                PhoneRemote:FireServer(state == "waiting" and "Out" or "In")
-            end)
-        end
-    end,
-})
-
-QuestTab:Divider()
-
-local FarmSec = QuestTab:Section({ Title = "Auto Farm & Navigation", Opened = true })
-FarmSec:Toggle({
-    Title = "Auto Farm Hostiles / Curses",
-    Desc = "Automatically farms nearest curse, curse user, or boss.",
-    Value = false,
-    Callback = function(v)
-        Config.AutoFarmHostiles = v
-    end,
-})
-FarmSec:Toggle({
-    Title = "Auto Collect LootBags & Drops",
-    Value = false,
-    Callback = function(v)
-        Config.AutoCollectLoot = v
-    end,
-})
-FarmSec:Dropdown({
-    Title = "Travel Method",
-    Values = { "Tween", "Instant CFrame" },
-    Value = "Tween",
-    Multi = false,
-    Callback = function(v)
-        Config.MoveMode = v
-    end,
-})
-FarmSec:Slider({
-    Title = "Travel Speed",
-    Step = 10,
-    Value = { Min = 40, Max = 350, Default = 140 },
-    Callback = function(v)
-        Config.MoveSpeed = tonumber(v) or 140
-    end,
-})
-FarmSec:Dropdown({
-    Title = "Farm Position",
-    Values = { "Behind", "Above" },
-    Value = "Behind",
-    Multi = false,
-    Callback = function(v)
-        Config.FarmOffsetMode = v
-    end,
-})
-FarmSec:Slider({
-    Title = "Farm Offset (Studs)",
-    Step = 0.5,
-    Value = { Min = 3, Max = 10, Default = 5.5 },
-    Callback = function(v)
-        Config.FarmDistance = tonumber(v) or 5.5
-    end,
-})
-
--- TAB 3: VISUALS & CURSED ASSIST
-local AssistTab = Window:Tab({ Title = "Assist", Icon = "eye" })
-
-local EnergySec = AssistTab:Section({ Title = "Cursed Energy & Senses", Opened = true })
+local EnergySec = CombatTab:Section({ Title = "Cursed Energy & Senses", Opened = true })
 EnergySec:Toggle({
     Title = "Auto Charge Cursed Energy",
     Desc = "Automatically holds Charge (C) when CE drops below threshold.",
@@ -1756,9 +1946,10 @@ EnergySec:Toggle({
     end,
 })
 
-AssistTab:Divider()
+-- TAB 3: VISUAL
+local VisualTab = Window:Tab({ Title = "Visual", Icon = "eye" })
 
-local ESPSec = AssistTab:Section({ Title = "Lightweight ESP", Opened = true })
+local ESPSec = VisualTab:Section({ Title = "ESP Overlays", Opened = true })
 ESPSec:Toggle({
     Title = "ESP Curses & Hostiles",
     Value = false,
@@ -1788,8 +1979,21 @@ ESPSec:Toggle({
     end,
 })
 
--- TAB 4: PLAYER & PERFORMANCE
-local MiscTab = Window:Tab({ Title = "Player", Icon = "sliders-horizontal" })
+VisualTab:Divider()
+
+local DisplaySec = VisualTab:Section({ Title = "Display & Effects", Opened = true })
+DisplaySec:Toggle({
+    Title = "Low-FX / FPS Boost",
+    Desc = "Disables heavy particles & global shadows for smoother mobile FPS.",
+    Value = false,
+    Callback = function(v)
+        Config.LowFXMode = v
+        toggleLowFX(v)
+    end,
+})
+
+-- TAB 4: MISC
+local MiscTab = Window:Tab({ Title = "Misc", Icon = "sliders-horizontal" })
 
 local MoveSec = MiscTab:Section({ Title = "Movement & Survivability", Opened = true })
 MoveSec:Toggle({
@@ -1847,16 +2051,7 @@ MoveSec:Toggle({
 
 MiscTab:Divider()
 
-local SystemSec = MiscTab:Section({ Title = "DeltaX Optimization & Menu", Opened = true })
-SystemSec:Toggle({
-    Title = "Low-FX / FPS Boost",
-    Desc = "Disables heavy particles & global shadows for smoother mobile FPS.",
-    Value = false,
-    Callback = function(v)
-        Config.LowFXMode = v
-        toggleLowFX(v)
-    end,
-})
+local SystemSec = MiscTab:Section({ Title = "Teleport & System", Opened = true })
 SystemSec:Toggle({
     Title = "Anti-AFK",
     Value = true,
