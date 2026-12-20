@@ -1,4 +1,4 @@
--- v2
+--v3
 local _env = (type(getgenv) == "function" and getgenv()) or _G
 if _env.ZeroSnowUnload then
     pcall(_env.ZeroSnowUnload)
@@ -282,6 +282,7 @@ local Runtime = {
         CurseKinds = TitanFolder and safeReq(TitanFolder:FindFirstChild("CurseKinds")),
         SkillTree = TitanFolder and safeReq(TitanFolder:FindFirstChild("SkillTree")),
         Zone = TitanFolder and safeReq(TitanFolder:FindFirstChild("Zone")),
+        Flow = TitanFolder and safeReq(TitanFolder:FindFirstChild("Flow")),
     },
     Remotes = {
         InvestStat = RemotesFolder and RemotesFolder:FindFirstChild("InvestStat"),
@@ -334,12 +335,25 @@ local NON_ATTACK_ANIMS = {
     Nuzzle = true, Hug = true, Growl = true, Drift = true, Linger = true,
     Prowl = true, Refuse = true, Heal = true, BoxCarry = true, Sign = true,
     Hold = true, PureLoveHold = true, KneeSlide = true, Chant = true,
-    Victim = true, RedLockVictim = true, AssassinateVictim = true,
+    Victim = true, RedLockVictim = true, AssassinateVictim = true, AssassinateAttacker = true,
     MahoragaHold = true, MahoBrace = true, Sink = true, Emerge = true,
     Aim = true, Adapt = true, Cry = true, TraversalSprint = true,
     Running = true, Crouch = true, Screech = true, Howl = true, Paw = true,
     W = true, A = true, S = true, D = true, Forward = true, Back = true,
-    Left = true, Right = true, Idle1 = true,
+    Left = true, Right = true, Idle1 = true, Hop = true, Fall = true,
+    Rise = true, Lay = true, Charge = true, Pose = true, User = true, Out = true,
+    Start = true, Whiff = true, Lower = true, RecoilLand = true, RecoilAir = true,
+    RecoilKick = true, SweepGather = true, ChargeCatch = true, MeteorStartup = true,
+    MeteorCharge = true, HeadPain = true, ForeheadIdle = true, Flight = true,
+    Vault1 = true, Vault2 = true, Vault3 = true, Backflip = true, WallJump = true,
+    WallJump2 = true, Garden = true, Flood = true, Toad = true, Ox = true,
+}
+
+local NonAttackAnimIds = {
+    ["180435571"] = true, ["180435792"] = true, ["180426354"] = true, ["180436334"] = true,
+    ["180436148"] = true, ["125750702"] = true, ["180436100"] = true,
+    ["507766388"] = true, ["507766666"] = true, ["507766951"] = true, ["507767714"] = true,
+    ["507784897"] = true, ["507765000"] = true, ["507767968"] = true, ["507765644"] = true,
 }
 
 local WEAPON_SWING_TIMINGS = {
@@ -351,7 +365,7 @@ local WEAPON_SWING_TIMINGS = {
     Bow = 0.24,
 }
 
-local function classifyAnimName(animName, pathHint)
+local function classifyAnimName(animName, pathHint, allowSwingsFolder)
     local lower = string.lower(animName or "")
     local hint = string.lower(pathHint or "")
     if lower == "" then return nil, false, false end
@@ -365,6 +379,29 @@ local function classifyAnimName(animName, pathHint)
         or string.find(lower, "equip", 1, true)
         or string.find(lower, "parried", 1, true)
         or string.find(lower, "blockreact", 1, true)
+        or string.find(lower, "block", 1, true)
+        or string.find(lower, "parry", 1, true)
+        or string.find(lower, "guard", 1, true)
+        or string.find(lower, "dash", 1, true)
+        or string.find(lower, "jump", 1, true)
+        or string.find(lower, "fall", 1, true)
+        or string.find(lower, "climb", 1, true)
+        or string.find(lower, "sit", 1, true)
+        or string.find(lower, "swim", 1, true)
+        or string.find(lower, "sprint", 1, true)
+        or string.find(lower, "crouch", 1, true)
+        or string.find(lower, "vault", 1, true)
+        or string.find(lower, "cancel", 1, true)
+        or string.find(lower, "death", 1, true)
+        or string.find(lower, "die", 1, true)
+        or string.find(lower, "chant", 1, true)
+        or string.find(lower, "adapt", 1, true)
+        or string.find(lower, "heal", 1, true)
+        or lower == "run"
+        or lower == "running"
+        or lower == "charge"
+        or lower == "cursedcharge"
+        or lower == "animation"
     then
         return nil, false, false
     end
@@ -404,10 +441,11 @@ local function classifyAnimName(animName, pathHint)
     end
 
     if isCrit then
-        hitAt = 0.42
+        return 0.42, true, isMulti
     elseif string.find(lower, "lunge", 1, true)
         or string.find(lower, "straight", 1, true)
-        or string.find(lower, "charge", 1, true)
+        or string.find(lower, "chargepunch", 1, true)
+        or string.find(lower, "chargego", 1, true)
         or string.find(lower, "ram", 1, true)
         or string.find(lower, "pounce", 1, true)
         or string.find(lower, "grab", 1, true)
@@ -417,14 +455,17 @@ local function classifyAnimName(animName, pathHint)
         or string.find(lower, "stomp", 1, true)
         or string.find(lower, "kick", 1, true)
         or string.find(lower, "reach", 1, true)
+        or string.find(lower, "suplex", 1, true)
+        or string.find(lower, "piledriver", 1, true)
     then
-        hitAt = 0.35
+        return 0.35, false, isMulti
     elseif string.find(lower, "runattack", 1, true)
         or string.find(lower, "thrust", 1, true)
         or string.find(lower, "shot", 1, true)
         or string.find(lower, "draw", 1, true)
+        or string.find(lower, "battodraw", 1, true)
     then
-        hitAt = 0.24
+        return 0.24, false, isMulti
     elseif string.find(lower, "bite", 1, true)
         or string.find(lower, "slash", 1, true)
         or string.find(lower, "claw", 1, true)
@@ -443,30 +484,68 @@ local function classifyAnimName(animName, pathHint)
         or string.find(lower, "sweep", 1, true)
         or string.find(lower, "attempt", 1, true)
         or string.find(lower, "swing", 1, true)
+        or string.find(lower, "coil", 1, true)
+        or string.find(lower, "lash", 1, true)
+        or string.find(lower, "slap", 1, true)
+        or string.find(lower, "cleave", 1, true)
+        or string.find(lower, "dismantle", 1, true)
+        or string.find(lower, "fuga", 1, true)
+        or string.find(lower, "burst", 1, true)
+        or string.find(lower, "blast", 1, true)
+        or string.find(lower, "rush", 1, true)
+        or string.find(lower, "repel", 1, true)
+        or string.find(lower, "snapback", 1, true)
+        or string.find(lower, "redlockuser", 1, true)
+        or string.find(lower, "pointblank", 1, true)
+        or string.find(lower, "voidsnatch", 1, true)
         or isMulti
     then
-        hitAt = 0.26
+        return 0.26, false, isMulti
+    elseif allowSwingsFolder and (string.find(hint, ".swings.", 1, true) or string.find(hint, ".skills.", 1, true)) then
+        return hitAt, false, isMulti
     end
 
-    return hitAt, isCrit, isMulti
+    return nil, false, false
 end
 
 local AttackAnimMeta = {}
 do
+    local function markNonAttackTree(rootFolder)
+        if not rootFolder then return end
+        for _, desc in ipairs(rootFolder:GetDescendants()) do
+            if desc:IsA("Animation") then
+                local id = string.match(desc.AnimationId or "", "%d+")
+                if id then
+                    NonAttackAnimIds[id] = true
+                end
+            end
+        end
+    end
+
     local function registerAnimTree(rootFolder)
         if not rootFolder then return end
         for _, desc in ipairs(rootFolder:GetDescendants()) do
-            if desc:IsA("Animation") and not NON_ATTACK_ANIMS[desc.Name] then
+            if desc:IsA("Animation") then
                 local parentName = desc.Parent and desc.Parent.Name or ""
-                if parentName ~= "Parried" and parentName ~= "BlockReact" and parentName ~= "Cancels" then
-                    local numId = string.match(desc.AnimationId or "", "%d+")
-                    if numId then
+                local fullHint = desc:GetFullName()
+                local lowerHint = string.lower(fullHint)
+                local isBlockedFolder = parentName == "Parried" or parentName == "BlockReact" or parentName == "Cancels"
+                    or string.find(lowerHint, ".stun.", 1, true)
+                    or string.find(lowerHint, ".block.", 1, true)
+                    or string.find(lowerHint, ".parry.", 1, true)
+                    or string.find(lowerHint, ".grip.", 1, true)
+                    or string.find(lowerHint, ".finisher.", 1, true)
+                    or string.find(lowerHint, ".gestures.", 1, true)
+                local numId = string.match(desc.AnimationId or "", "%d+")
+                if numId then
+                    if isBlockedFolder or NON_ATTACK_ANIMS[desc.Name] then
+                        NonAttackAnimIds[numId] = true
+                    else
                         local attrDelay = desc:GetAttribute("HitAt")
                             or desc:GetAttribute("Windup")
                             or desc:GetAttribute("Release")
                             or desc:GetAttribute("Delay")
-                        local fullHint = desc:GetFullName()
-                        local guessHitAt, isCrit, isMulti = classifyAnimName(desc.Name, fullHint)
+                        local guessHitAt, isCrit, isMulti = classifyAnimName(desc.Name, fullHint, true)
                         local exactHitAt = HitAtMap[numId]
                         local finalHitAt = exactHitAt or tonumber(attrDelay) or guessHitAt
                         if finalHitAt then
@@ -479,6 +558,8 @@ do
                                     name = desc.Name,
                                 }
                             end
+                        else
+                            NonAttackAnimIds[numId] = true
                         end
                     end
                 end
@@ -488,10 +569,22 @@ do
 
     local anims = ReplicatedStorage:FindFirstChild("Animations")
     if anims then
+        local combatFolder = anims:FindFirstChild("Combat")
+        markNonAttackTree(combatFolder)
+        markNonAttackTree(anims:FindFirstChild("Dashes"))
+        markNonAttackTree(anims:FindFirstChild("Movement"))
+        markNonAttackTree(anims:FindFirstChild("Npcs"))
+        markNonAttackTree(anims:FindFirstChild("Vengeful"))
+        for _, nm in ipairs({ "Running", "TraversalSprint", "Blockbreak", "Carried", "Drop", "Pickup" }) do
+            local obj = anims:FindFirstChild(nm)
+            if obj and obj:IsA("Animation") then
+                local id = string.match(obj.AnimationId or "", "%d+")
+                if id then NonAttackAnimIds[id] = true end
+            end
+        end
+
         registerAnimTree(anims:FindFirstChild("Weapons"))
         registerAnimTree(anims:FindFirstChild("Skills"))
-        registerAnimTree(anims:FindFirstChild("Combat") and anims.Combat:FindFirstChild("Finisher"))
-        local combatFolder = anims:FindFirstChild("Combat")
         if combatFolder and combatFolder:FindFirstChild("Block") then
             for _, d in ipairs(combatFolder.Block:GetDescendants()) do
                 if d:IsA("Animation") then
@@ -514,8 +607,16 @@ do
     local models = ReplicatedStorage:FindFirstChild("Models")
     if models then
         for _, child in ipairs(models:GetChildren()) do
-            if child.Name ~= "Phone" and child.Name ~= "Carry" and child.Name ~= "Bandage" then
+            if child.Name == "Phone" or child.Name == "Carry" or child.Name == "Bandage" or child.Name == "Kusakabe" then
+                markNonAttackTree(child)
+            else
                 registerAnimTree(child)
+                for _, d in ipairs(child:GetDescendants()) do
+                    if d:IsA("Animation") and string.find(string.lower(d.Name), "block", 1, true) and not string.find(string.lower(d.Name), "react", 1, true) and not string.find(string.lower(d.Name), "break", 1, true) then
+                        local id = string.match(d.AnimationId or "", "%d+")
+                        if id then Runtime.BlockAnimIds[id] = true end
+                    end
+                end
             end
         end
     end
@@ -1255,8 +1356,9 @@ local function releaseParryBlock(tokenMatch)
         return
     end
     if ParryState.Blocking then
+        ParryState.BlockToken = ParryState.BlockToken + 1
         ParryState.Blocking = false
-        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, os.clock() + 0.012)
+        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, os.clock() + 0.008)
         fireInput("Block", false, {})
     end
 end
@@ -1278,8 +1380,8 @@ function ParryState.getLead()
 end
 
 function ParryState.getHoldSec()
-    local effDt = math.clamp(math.max(ParryState.AvgDt or 0.0167, ParryState.LastDt or 0.0167), 0.008, 0.11)
-    return math.clamp(PerfectWindow + effDt + 0.038, 0.135, 0.25)
+    local effDt = math.clamp(math.max(ParryState.AvgDt or 0.0167, ParryState.LastDt or 0.0167), 0.008, 0.09)
+    return math.clamp(PerfectWindow + effDt + 0.022, 0.115, 0.175)
 end
 
 local function needFeintForParry(beh, now)
@@ -1299,7 +1401,7 @@ function ParryState.tryPreFeint(now, deadlineAt)
     local beh = getMyBehavior()
     if needFeintForParry(beh, now) then
         ParryState.LastFeintAt = now
-        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, deadlineAt + 0.18)
+        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, deadlineAt + 0.015)
         fireInput("M2", true, {})
         task.delay(0.016, function()
             if Running then
@@ -1361,12 +1463,14 @@ local function executeParryBlock()
 
     local needFeint = needFeintForParry(beh, now)
 
+    local didPress = false
     local function pressAndReleaseBlock()
-        if not Running or not Config.AutoParry or ParryState.BlockToken ~= tok then return end
+        if didPress or not Running or not Config.AutoParry or ParryState.BlockToken ~= tok then return end
+        didPress = true
         local pressTime = os.clock()
         ParryState.Blocking = true
         ParryState.BlockStartedAt = pressTime
-        ParryState.HoldM1Until = pressTime + holdSec + 0.015
+        ParryState.HoldM1Until = pressTime + holdSec + 0.01
         LastParryAt = pressTime
         fireInput("Block", true, {})
         task.delay(holdSec, function()
@@ -1391,7 +1495,7 @@ local function executeParryBlock()
             pressAndReleaseBlock()
         end)
         task.delay(0.035, function()
-            if Running and Config.AutoParry and ParryState.BlockToken == tok and not ParryState.Blocking then
+            if not didPress and Running and Config.AutoParry and ParryState.BlockToken == tok and not ParryState.Blocking then
                 pressAndReleaseBlock()
             end
         end)
@@ -1437,23 +1541,31 @@ local function isThreatToMe(attacker, myRoot, explicitVictim, origin, dir, projR
         return false, nil
     end
 
-    local eRoot = getEntityRoot(attacker)
     if not eRoot then return false, nil end
+    if attacker:GetAttribute("Dead") == true
+        or attacker:GetAttribute("KnockedDown") == true
+        or attacker:GetAttribute("Carried") == true
+        or attacker:GetAttribute("Stun") == true
+        or attacker:GetAttribute("TrueStun") == true
+        or Runtime.isBlocking(attacker)
+    then
+        return false, nil
+    end
     local toMe = myRoot.Position - eRoot.Position
     local dist = toMe.Magnitude
-    if dist <= 11.5 then
+    if dist <= 8.0 then
         return true, nil
     end
     local toMeDir = dist > 0.05 and (toMe / dist) or Vector3.new(0, 0, -1)
     local lookDot = eRoot.CFrame.LookVector:Dot(toMeDir)
     local moveDot = eRoot.AssemblyLinearVelocity:Dot(toMeDir)
-    if dist <= 18.5 then
-        if lookDot >= 0.10 or moveDot >= 3.5 or attacker == Runtime.Combat.ActiveTarget then
+    if dist <= 16.5 then
+        if lookDot >= 0.25 or moveDot >= 4.5 then
             return true, nil
         end
         return false, nil
     end
-    if dist <= 45 then
+    if dist <= 42 then
         if (attacker:GetAttribute("Boss") ~= nil or attacker:GetAttribute("BossId") ~= nil) and lookDot >= 0.65 then
             return true, nil
         end
@@ -1525,7 +1637,7 @@ local function enqueueParry(slotKey, attacker, rawDelay, isCrit, opts)
     }
     PendingParry[slotKey] = entry
 
-    if waitSec <= 0.08 and ParryState.tryPreFeint and ParryState.tryPreFeint(now, entry.fireAt) then
+    if waitSec <= 0.035 and (isProj or isThreatToMe(attacker, myRoot, opts2.explicitVictim)) and ParryState.tryPreFeint and ParryState.tryPreFeint(now, entry.fireAt) then
         entry.preFeinted = true
     end
 
@@ -1567,34 +1679,38 @@ local function shouldPauseAttackForParry()
     if beh and (beh:GetBehavior("Blocking") ~= nil or beh:GetBehavior("Parry") ~= nil) then
         return true
     end
-    return getEarliestParryDelay() <= 0.085
+    return getEarliestParryDelay() <= 0.05
 end
 
 local function resolveActiveTrackTiming(attacker, fallbackDelay)
     local anim = getEntityAnimator(attacker)
-    if not anim then return fallbackDelay, nil, nil end
+    if not anim then return fallbackDelay, nil, nil, false end
     local bestTrack, bestMeta, bestRem = nil, nil, math.huge
     for _, tr in ipairs(anim:GetPlayingAnimationTracks()) do
-        if tr.IsPlaying and tr.Animation then
+        if tr.IsPlaying and tr.Animation and not NON_ATTACK_ANIMS[tr.Animation.Name] then
             local numId = string.match(tr.Animation.AnimationId or "", "%d+")
-            local meta = numId and AttackAnimMeta[numId]
-            if not meta then
-                local gHit, gCrit, gMulti = classifyAnimName(tr.Animation.Name, tr.Animation:GetFullName())
-                if gHit then
-                    meta = { hitAt = gHit, isCrit = gCrit, multiHit = gMulti, name = tr.Animation.Name }
+            if not (numId and NonAttackAnimIds[numId]) then
+                local meta = numId and AttackAnimMeta[numId]
+                if not meta then
+                    local gHit, gCrit, gMulti = classifyAnimName(tr.Animation.Name, tr.Animation:GetFullName(), false)
+                    if gHit then
+                        meta = { hitAt = gHit, isCrit = gCrit, multiHit = gMulti, name = tr.Animation.Name }
+                    end
                 end
-            end
-            if meta then
-                local rawHit = meta.hitAt
-                if tr.Length and tr.Length > 0.05 and rawHit > tr.Length * 0.90 then
-                    rawHit = tr.Length * 0.65
-                end
-                local spd = math.max(math.abs(tr.Speed), 0.25)
-                local rem = math.max(0, (rawHit - tr.TimePosition) / spd)
-                if rem < bestRem then
-                    bestRem = rem
-                    bestTrack = tr
-                    bestMeta = meta
+                if meta and (not tr.Looped or meta.multiHit) then
+                    local rawHit = meta.hitAt
+                    if tr.Length and tr.Length > 0.05 and rawHit > tr.Length * 0.90 then
+                        rawHit = tr.Length * 0.65
+                    end
+                    if tr.TimePosition <= (rawHit + 0.05) then
+                        local spd = math.max(math.abs(tr.Speed), 0.25)
+                        local rem = math.max(0, (rawHit - tr.TimePosition) / spd)
+                        if rem < bestRem then
+                            bestRem = rem
+                            bestTrack = tr
+                            bestMeta = meta
+                        end
+                    end
                 end
             end
         end
@@ -1627,10 +1743,10 @@ if VisualPacket and VisualPacket.OnClientEvent then
             end
             if Config.AutoParry and targetChar == myChar and (props.Index == "Perfect" or props.Index == "Deflect" or props.Index == "Turn") then
                 LastParryAt = 0
-                if getEarliestParryDelay() > 0.10 then
+                if getEarliestParryDelay() > 0.07 then
                     local curTok = ParryState.BlockToken
-                    ParryState.HoldM1Until = os.clock() + 0.01
-                    task.delay(0.01, function()
+                    ParryState.HoldM1Until = 0
+                    task.delay(0.005, function()
                         releaseParryBlock(curTok)
                     end)
                 end
@@ -1641,10 +1757,10 @@ if VisualPacket and VisualPacket.OnClientEvent then
         elseif CombatParryMod and visual == CombatParryMod then
             if props.Character == myChar then
                 LastParryAt = 0
-                if getEarliestParryDelay() > 0.10 then
+                if getEarliestParryDelay() > 0.07 then
                     local curTok = ParryState.BlockToken
-                    ParryState.HoldM1Until = os.clock() + 0.01
-                    task.delay(0.01, function()
+                    ParryState.HoldM1Until = 0
+                    task.delay(0.005, function()
                         releaseParryBlock(curTok)
                     end)
                 end
@@ -2023,6 +2139,9 @@ if VisualPacket and VisualPacket.OnClientEvent then
             local now = os.clock()
             if not PendingParry[attacker] and (now - (LastParryTriggerBy[attacker] or 0) > 0.16) then
                 local hitDelay, activeTrack, rawHit, isMulti = resolveActiveTrackTiming(attacker, 0.08)
+                if activeTrack and ParryState.HandledTracks[activeTrack] and (now - ParryState.HandledTracks[activeTrack]) < 0.75 then
+                    return
+                end
                 enqueueParry(attacker, attacker, math.min(hitDelay, 0.13), false, {
                     track = activeTrack,
                     rawHitAt = rawHit,
@@ -2094,12 +2213,14 @@ local function attachEntityAnimator(model)
         if NON_ATTACK_ANIMS[animObj.Name] then return end
 
         local numId = string.match(animObj.AnimationId or "", "%d+")
+        if numId and NonAttackAnimIds[numId] then return end
         local meta = numId and AttackAnimMeta[numId]
         if not meta then
-            local gHit, gCrit, gMulti = classifyAnimName(animObj.Name, animObj:GetFullName())
+            local gHit, gCrit, gMulti = classifyAnimName(animObj.Name, animObj:GetFullName(), false)
             if not gHit then return end
             meta = { hitAt = gHit, isCrit = gCrit, multiHit = gMulti, name = animObj.Name }
         end
+        if track.Looped and not meta.multiHit then return end
 
         local threat = isThreatToMe(model, myRoot)
         if not threat then return end
@@ -2259,7 +2380,8 @@ end))
 local function getCombatStateCE(char)
     local noCE = LocalPlayer:GetAttribute("Energy") == "none" or (char and char:GetAttribute("Energy") == "none")
     if noCE then return false, 0, 100, false end
-    local ce = tonumber(LocalPlayer:GetAttribute("CursedEnergy")) or (char and tonumber(char:GetAttribute("CursedEnergy"))) or 0
+    local ce = (tonumber(LocalPlayer:GetAttribute("CursedEnergy")) or (char and tonumber(char:GetAttribute("CursedEnergy"))) or 0)
+        + (tonumber(LocalPlayer:GetAttribute("CursedReservoir")) or (char and tonumber(char:GetAttribute("CursedReservoir"))) or 0)
     local maxCe = tonumber(LocalPlayer:GetAttribute("MaxCursedEnergy")) or (char and tonumber(char:GetAttribute("MaxCursedEnergy"))) or 100
     local charging = LocalPlayer:GetAttribute("CursedCharging") == true or (char and char:GetAttribute("CursedCharging") == true)
     return true, ce, math.max(maxCe, 1), charging
@@ -2281,6 +2403,35 @@ Runtime.NON_AUTO_SKILLS = {
     ["Infinity"] = true,
     ["Swap"] = true,
     ["Invert"] = true,
+    ["Teleport"] = true,
+    ["Angelic Flight"] = true,
+    ["Flight"] = true,
+    ["Lapse Leap"] = true,
+    ["Unseal"] = true,
+    ["Learn"] = true,
+    ["Output Charge"] = true,
+    ["Round Deer"] = true,
+    ["New Shadow Style"] = true,
+    ["Hollow Wicker Basket"] = true,
+    ["Call Rika"] = true,
+    ["Arsenal"] = true,
+    ["Carry"] = true,
+    ["Bandage"] = true,
+    ["Phone"] = true,
+}
+
+Runtime.SKILL_ACTIVE_ATTRS = {
+    ["Max Elephant"] = "ElephantAim",
+    ["Lapse Blue"] = "LapseBlue",
+    ["Flowing Red Scale"] = "RedScaleUp",
+    ["Slicing Exorcism"] = "SliceWindow",
+    ["Frame Rush"] = "FrameRushUp",
+    ["Air Frames"] = "AirFramesAgain",
+    ["Chimera Shadow Garden"] = "ShadowGardenUp",
+    ["Hollow Purple"] = "PurpleForming",
+    ["Frame Barrage"] = "FrameBarrageAgain",
+    ["Afterimage Ring"] = "AfterimageRingAgain",
+    ["Unlimited Void"] = "VoidRunUp",
 }
 
 function Runtime.getSkillCost(char, tool)
@@ -2289,6 +2440,10 @@ function Runtime.getSkillCost(char, tool)
     local entry = costs and costs[tool.Name]
     local baseCost = (type(entry) == "table" and tonumber(entry.Cast)) or tonumber(tool:GetAttribute("Cost")) or tonumber(tool:GetAttribute("CECost")) or 0
     if baseCost <= 0 then
+        return 0
+    end
+    local activeAttr = Runtime.SKILL_ACTIVE_ATTRS[tool.Name]
+    if activeAttr and char and char:GetAttribute(activeAttr) == true then
         return 0
     end
     local rtoUntil = tonumber(LocalPlayer:GetAttribute("RTOUntil"))
@@ -2304,41 +2459,73 @@ function Runtime.getSkillCost(char, tool)
             baseCost = modCost
         end
     end
+    if Runtime.Modules.Flow and type(Runtime.Modules.Flow.Cost) == "function" then
+        local okFlow, flowCost = pcall(Runtime.Modules.Flow.Cost, LocalPlayer, baseCost)
+        if okFlow and type(flowCost) == "number" then
+            baseCost = flowCost
+        end
+    end
     return math.max(0, baseCost)
 end
 
 function Runtime.isSkillAvailable(char, tool, cost, now)
     if not (tool and tool:IsA("Tool")) then return false end
     if Runtime.NON_AUTO_SKILLS[tool.Name] then return false end
-    if not (tool:GetAttribute("WeaponClass") ~= nil or tool:GetAttribute("HotbarSlot") ~= nil or tool:GetAttribute("Skill") ~= nil) then
+    if tool:GetAttribute("WeaponClass") == nil then
         return false
     end
-    local minGap = cost <= 0 and 2.2 or 4.2
     local lastUsed = Runtime.Combat.SkillCooldowns[tool] or 0
-    if (now - lastUsed) < minGap then return false end
+    if (now - lastUsed) < 1.6 then return false end
+
+    local srvNow = Workspace:GetServerTimeNow()
+    local noSpace = string.gsub(tool.Name, "%s", "")
+    local deadVal = LocalPlayer:GetAttribute("ShadowDead_" .. noSpace) or (char and char:GetAttribute("ShadowDead_" .. noSpace))
+    if deadVal == true or (type(deadVal) == "number" and deadVal > srvNow) then
+        return false
+    end
+    local vReady = tonumber(tool:GetAttribute("VesselReady"))
+    if vReady and vReady > srvNow then
+        return false
+    end
+    local vAt = tonumber(tool:GetAttribute("VesselAt"))
+    local myHum = char and char:FindFirstChildOfClass("Humanoid")
+    if tool:GetAttribute("VesselKey") ~= nil and vAt and myHum and myHum.MaxHealth > 0 and myHum.Health > (myHum.MaxHealth * vAt + 1e-6) then
+        return false
+    end
 
     local cdBase = string.gsub(string.gsub(tool.Name, " and ", "And"), "%s", "")
     local cdAttr = LocalPlayer:GetAttribute(cdBase .. "Cooldown")
     if cdAttr == nil and char then cdAttr = char:GetAttribute(cdBase .. "Cooldown") end
-    if cdAttr == true or (type(cdAttr) == "number" and cdAttr > Workspace:GetServerTimeNow()) then
+    if cdAttr == true or (type(cdAttr) == "number" and cdAttr > srvNow) then
         return false
     end
     local beh = getMyBehavior()
     if beh and type(beh.HasCooldown) == "function" then
         local okCd, onCd = pcall(function()
-            return beh:HasCooldown(cdBase) or beh:HasCooldown(tool.Name)
+            return beh:HasCooldown(cdBase) or beh:HasCooldown(tool.Name) or beh:HasCooldown("Skills")
         end)
         if okCd and onCd then return false end
     end
     local zoneMod = Runtime.Modules.Zone
     if zoneMod and type(zoneMod.Ultimates) == "table" and zoneMod.Ultimates[tool.Name] then
-        local zn = tonumber(tool:GetAttribute("ZoneNeed"))
-        if zn and type(zoneMod.Of) == "function" then
-            local okZ, curZ = pcall(zoneMod.Of, LocalPlayer)
-            if okZ and type(curZ) == "number" and curZ + 1e-6 < zn then return false end
-        elseif type(zoneMod.Open) == "function" then
-            local okO, isOpen = pcall(zoneMod.Open, LocalPlayer, tool.Name)
-            if okO and not isOpen then return false end
+        local isDomainUp = char and (char:GetAttribute("DomainUp") ~= nil or char:GetAttribute("DomainShards") == noSpace)
+        local activeAttr = Runtime.SKILL_ACTIVE_ATTRS[tool.Name]
+        local isActiveAttr = activeAttr and char and char:GetAttribute(activeAttr) == true
+        if not isDomainUp and not isActiveAttr then
+            local zn = tonumber(tool:GetAttribute("ZoneNeed"))
+            if type(zoneMod.InOverdrive) == "function" then
+                local okOd, inOd = pcall(zoneMod.InOverdrive, LocalPlayer)
+                if okOd and inOd then
+                    return true
+                end
+            end
+            if zn and type(zoneMod.Of) == "function" then
+                local okZ, curZ = pcall(zoneMod.Of, LocalPlayer)
+                if okZ and type(curZ) == "number" and curZ + 1e-6 < zn then return false end
+            elseif type(zoneMod.Open) == "function" then
+                local okO, isOpen = pcall(zoneMod.Open, LocalPlayer, tool.Name)
+                if okO and not isOpen then return false end
+            end
         end
     end
     return true
@@ -2436,73 +2623,93 @@ local function performAttackCycle(forcedTarget)
         return
     end
 
-    local safeParryGap = (not Config.AutoParry) or (getEarliestParryDelay() > 0.26)
-    if Runtime.isBlocking(target) and (now - LastCritAt >= 1.15) and safeParryGap then
-        if dist <= (isRangedWeapon() and 95 or 18) then
-            LastCritAt = now
-            Runtime.GuardActiveUntil[target] = nil
-            releaseChargeIfActive()
-            fireInput("M1", false, Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.LookVector or (tRoot.Position - hrp.Position).Unit)
-            fireInput("Critical", true, {})
-            task.delay(0.06, function()
+    local safeParryGap = (not Config.AutoParry) or (getEarliestParryDelay() > 0.14)
+    local m1Count = Runtime.Combat.M1StreakCount or 0
+    local myBeh = getMyBehavior()
+    local critOnCd = (LocalPlayer:GetAttribute("CriticalCooldown") == true)
+        or (char:GetAttribute("CriticalCooldown") == true)
+        or (myBeh and type(myBeh.HasCooldown) == "function" and (myBeh:HasCooldown("Critical") or myBeh:HasCooldown("Heavy")))
+    local isEnemyBlocking = Runtime.isBlocking(target)
+    local canCritBurst = safeParryGap and not critOnCd and (dist <= (isRangedWeapon() and 95 or 16))
+        and ((isEnemyBlocking and (now - LastCritAt >= 1.15)) or (m1Count >= 2 and (now - LastCritAt >= 2.6)))
+    if canCritBurst then
+        LastCritAt = now
+        Runtime.GuardActiveUntil[target] = nil
+        Runtime.Combat.M1StreakCount = 0
+        LastAttackAt = now + 0.08
+        releaseChargeIfActive()
+        fireInput("M1", false, Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.LookVector or (tRoot.Position - hrp.Position).Unit)
+        fireInput("Aim", true, tRoot.Position)
+        fireInput("Critical", true, {})
+        task.delay(0.06, function()
+            if Running then
                 fireInput("Critical", false, {})
-            end)
-            return
-        end
+            end
+        end)
+        return
     end
 
-    local hasCE, ce = getCombatStateCE(char)
-    local freeSkill, readyCeSkill = nil, nil
-    local lowestCeCost = nil
+    local _, ce = getCombatStateCE(char)
+    local readySkills = {}
     local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
     local scanPools = {}
     if backpack then table.insert(scanPools, backpack) end
     table.insert(scanPools, char)
 
+    local zoneMod = Runtime.Modules.Zone
     for _, pool in ipairs(scanPools) do
         for _, tool in ipairs(pool:GetChildren()) do
-            if tool:IsA("Tool") and not Runtime.NON_AUTO_SKILLS[tool.Name] and (tool:GetAttribute("WeaponClass") ~= nil or tool:GetAttribute("HotbarSlot") ~= nil or tool:GetAttribute("Skill") ~= nil) then
+            if tool:IsA("Tool") and tool:GetAttribute("WeaponClass") ~= nil and not Runtime.NON_AUTO_SKILLS[tool.Name] then
                 local cost = Runtime.getSkillCost(char, tool)
-                if cost > 0 then
-                    if not lowestCeCost or cost < lowestCeCost then
-                        lowestCeCost = cost
-                    end
-                end
-                if Runtime.isSkillAvailable(char, tool, cost, now) then
-                    if cost <= 0 and not freeSkill then
-                        freeSkill = tool
-                    elseif cost > 0 and ce >= cost and not readyCeSkill then
-                        readyCeSkill = tool
-                    end
+                if (cost <= 0 or ce >= cost) and Runtime.isSkillAvailable(char, tool, cost, now) then
+                    local isUlt = zoneMod and type(zoneMod.Ultimates) == "table" and zoneMod.Ultimates[tool.Name] and 1 or 0
+                    local lastUse = Runtime.Combat.SkillCooldowns[tool] or 0
+                    table.insert(readySkills, {
+                        tool = tool,
+                        cost = cost,
+                        isUlt = isUlt,
+                        lastUse = lastUse,
+                    })
                 end
             end
         end
     end
 
-    local m1Count = Runtime.Combat.M1StreakCount or 0
-    if safeParryGap and m1Count >= 5 and freeSkill and (now - LastSkillAt >= 2.6) then
-        LastSkillAt = now
-        Runtime.Combat.M1StreakCount = 0
-        Runtime.Combat.SkillCooldowns[freeSkill] = now
-        releaseChargeIfActive()
-        fireInput("Aim", true, tRoot.Position)
-        fireInput("Ability", true, freeSkill)
-        task.delay(0.08, function()
-            if Running then
-                fireInput("Ability", false, freeSkill)
+    if #readySkills > 1 then
+        table.sort(readySkills, function(a, b)
+            if a.isUlt ~= b.isUlt then
+                return a.isUlt < b.isUlt
             end
+            if a.lastUse ~= b.lastUse then
+                return a.lastUse < b.lastUse
+            end
+            return a.cost > b.cost
         end)
-        return
-    elseif safeParryGap and m1Count >= 6 and readyCeSkill and (now - LastSkillAt >= 4.6) then
+    end
+
+    local chosenEntry = readySkills[1]
+    local skillReadyGap = (now - LastSkillAt) >= 0.95
+    local m1ReadyForSkill = m1Count >= 2 or (now - LastSkillAt) >= 2.2
+    if safeParryGap and chosenEntry and skillReadyGap and m1ReadyForSkill and dist <= (isRangedWeapon() and 95 or 28) then
+        local chosenSkill = chosenEntry.tool
+        local holdDur = (chosenSkill:GetAttribute("HoldKey") == true) and 0.26 or 0.07
         LastSkillAt = now
         Runtime.Combat.M1StreakCount = 0
-        Runtime.Combat.SkillCooldowns[readyCeSkill] = now
+        Runtime.Combat.SkillCooldowns[chosenSkill] = now
+        LastAttackAt = now + math.max(0.06, holdDur - 0.02)
         releaseChargeIfActive()
+        fireInput("M1", false, Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.LookVector or (tRoot.Position - hrp.Position).Unit)
         fireInput("Aim", true, tRoot.Position)
-        fireInput("Ability", true, readyCeSkill)
-        task.delay(0.08, function()
+        fireInput("Ability", true, chosenSkill)
+        task.delay(holdDur, function()
             if Running then
-                fireInput("Ability", false, readyCeSkill)
+                if target and target.Parent and not isDeadModel(target) then
+                    local tr = getEntityRoot(target)
+                    if tr then
+                        fireInput("Aim", true, tr.Position)
+                    end
+                end
+                fireInput("Ability", false, chosenSkill)
             end
         end)
         return
@@ -2532,7 +2739,13 @@ function ParryState.processEntry(k, entry, now, hrp)
     if not attacker or not attacker.Parent then
         if not entry.isProjectile then valid = false end
     elseif not entry.isProjectile then
-        if isDeadModel(attacker) then
+        if isDeadModel(attacker)
+            or attacker:GetAttribute("Stun") == true
+            or attacker:GetAttribute("TrueStun") == true
+            or attacker:GetAttribute("KnockedDown") == true
+            or attacker:GetAttribute("Carried") == true
+            or Runtime.isBlocking(attacker)
+        then
             valid = false
         else
             local feintAt = FeintStamp[attacker]
@@ -2581,9 +2794,9 @@ function ParryState.processEntry(k, entry, now, hrp)
     end
 
     if not entry.preFeinted then
-        local preHorizon = 0.052 + math.clamp(ParryState.AvgDt or 0.0167, 0.016, 0.065)
+        local preHorizon = 0.032 + math.clamp(ParryState.AvgDt or 0.0167, 0.012, 0.035)
         if now >= entry.fireAt - preHorizon then
-            if ParryState.tryPreFeint(now, entry.fireAt) then
+            if (entry.isProjectile or isThreatToMe(attacker, hrp, entry.explicitVictim)) and ParryState.tryPreFeint(now, entry.fireAt) then
                 entry.preFeinted = true
             end
         end
@@ -2598,7 +2811,7 @@ function ParryState.processEntry(k, entry, now, hrp)
             if ParryState.Blocking then
                 ParryState.BlockToken = ParryState.BlockToken + 1
                 local holdTok = ParryState.BlockToken
-                local ext = math.clamp(math.max(ParryState.getHoldSec(), (entry.hitAt - now) + 0.085), 0.14, 0.34)
+                local ext = math.clamp(math.max(ParryState.getHoldSec(), (entry.hitAt - now) + 0.05), 0.115, 0.18)
                 ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, now + ext)
                 task.delay(ext, function()
                     releaseParryBlock(holdTok)
@@ -2672,7 +2885,8 @@ function ParryState.scanActiveTracks(now, hrp, myChar)
         if not tr or not rem or rem > 0.42 then return end
 
         local prevHandled = ParryState.HandledTracks[tr]
-        if prevHandled and (now - prevHandled) < 0.55 and tr.TimePosition >= 0.08 then
+        local trackCooldown = isMulti and 0.45 or math.max((tr.Length and tr.Length > 0.1) and (tr.Length + 0.15) or 0.95, 0.95)
+        if prevHandled and (now - prevHandled) < trackCooldown and tr.TimePosition >= 0.08 then
             return
         end
         if rawHit and tr.TimePosition > (rawHit + 0.05) then
@@ -2722,7 +2936,7 @@ function ParryState.step(frameDt)
             ParryState.AvgDt = ParryState.AvgDt * 0.78 + clampedDt * 0.22
         end
 
-        local maxHold = math.max(0.24, ParryState.getHoldSec() + 0.05)
+        local maxHold = math.clamp(ParryState.getHoldSec() + 0.03, 0.145, 0.21)
         if ParryState.Blocking and ((not Config.AutoParry) or (now - ParryState.BlockStartedAt >= maxHold)) then
             ParryState.BlockToken = ParryState.BlockToken + 1
             ParryState.Blocking = false
@@ -4815,7 +5029,7 @@ end
 local Window = WindUI:CreateWindow({
     Title = MENU_TITLE,
     Icon = MENU_ICON,
-    Author = "Calamity • DeltaX Optimized",
+    Author = "",
     Folder = "ZeroSnow",
     Size = UDim2.fromOffset(680, 490),
     Transparent = true,
@@ -5000,14 +5214,16 @@ function Runtime.syncWindUIChrome()
                         if hasMenuTitle then
                             for _, desc in ipairs(gui:GetDescendants()) do
                                 Runtime.patchDropdownElementGui(desc)
-                                if IS_CUSTOM_IMAGE and desc:IsA("TextLabel") and desc.Text == MENU_TITLE and desc.Parent then
+                                if desc:IsA("TextLabel") and desc.Text == MENU_TITLE and desc.Parent then
                                     local parent = desc.Parent
                                     for _, sib in ipairs(parent:GetChildren()) do
-                                        if sib:IsA("ImageLabel") and sib.Name ~= "Shadow" and (sib.Image == "" or sib.Image == MENU_ICON) and sib.AbsoluteSize.X <= 64 then
+                                        if sib ~= desc and sib:IsA("TextLabel") and (sib.Text == "" or string.match(sib.Text, "^%s*$")) then
+                                            sib.Visible = false
+                                        elseif IS_CUSTOM_IMAGE and sib:IsA("ImageLabel") and sib.Name ~= "Shadow" and (sib.Image == "" or sib.Image == MENU_ICON) and sib.AbsoluteSize.X <= 64 then
                                             patchIconInstance(sib)
                                         end
                                     end
-                                    if parent.Parent then
+                                    if IS_CUSTOM_IMAGE and parent.Parent then
                                         for _, sib in ipairs(parent.Parent:GetChildren()) do
                                             if sib:IsA("ImageLabel") and sib.Name ~= "Shadow" and (sib.Image == "" or sib.Image == MENU_ICON) and sib.AbsoluteSize.X > 0 and sib.AbsoluteSize.X <= 64 then
                                                 patchIconInstance(sib)
@@ -5184,16 +5400,22 @@ do
         end,
     }))
 end
-Runtime.registerDropdown(Runtime.UI.RaidSec:Dropdown({
-    Title = "Grade",
-    Values = { "1", "2", "3", "4", "5", "6" },
-    Value = tostring(math.clamp(math.floor(tonumber(Config.RaidGrade) or 1), 1, 6)),
-    Multi = false,
-    Callback = function(v)
-        Config.RaidGrade = tonumber(Runtime.pickSingleValue(v, "1")) or 1
-        Runtime.saveConfig()
-    end,
-}))
+do
+    local gradeLabels = { "4", "3", "2", "S1", "1", "SG" }
+    local gradeToIndex = { ["4"] = 1, ["3"] = 2, ["2"] = 3, ["S1"] = 4, ["1"] = 5, ["SG"] = 6 }
+    local curIdx = math.clamp(math.floor(tonumber(Config.RaidGrade) or 1), 1, 6)
+    Runtime.registerDropdown(Runtime.UI.RaidSec:Dropdown({
+        Title = "Grade",
+        Values = gradeLabels,
+        Value = gradeLabels[curIdx] or "4",
+        Multi = false,
+        Callback = function(v)
+            local picked = Runtime.pickSingleValue(v, "4")
+            Config.RaidGrade = gradeToIndex[picked] or 1
+            Runtime.saveConfig()
+        end,
+    }))
+end
 Runtime.UI.RaidSec:Toggle({
     Title = "Auto Skip Wait",
     Value = Config.AutoSkipRaidWait,
