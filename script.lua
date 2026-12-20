@@ -31,7 +31,6 @@ local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 15)
 
 local MENU_TITLE = "ZeroSnow"
-local MENU_VERSION = "v1.0.0"
 local CUSTOM_ASSET_ID = ""
 
 local ICON_B64 = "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"
@@ -278,6 +277,8 @@ local Runtime = {
         Regions = TitanFolder and safeReq(TitanFolder:FindFirstChild("Regions")),
         Bounty = TitanFolder and safeReq(TitanFolder:FindFirstChild("Bounty")),
         Raids = TitanFolder and safeReq(TitanFolder:FindFirstChild("Raids")),
+        Items = TitanFolder and safeReq(TitanFolder:FindFirstChild("Items")),
+        CurseKinds = TitanFolder and safeReq(TitanFolder:FindFirstChild("CurseKinds")),
     },
     Remotes = {
         InvestStat = RemotesFolder and RemotesFolder:FindFirstChild("InvestStat"),
@@ -296,9 +297,9 @@ local Runtime = {
     NoFog = { Active = false, Bound = false, SavedLighting = nil, SavedAtmos = nil, SavedDOF = nil },
     Combat = { ChargeUntil = 0, LastChargePulse = 0, LastChargeSent = false, SkillCooldowns = setmetatable({}, { __mode = "k" }) },
     Farm = { Options = { "All Hostiles", "All Curses", "Curse Users & NPCs", "Bosses" }, LastOptSig = "" },
-    Loot = { Items = {}, Options = { "All Materials & Drops" }, LastOptSig = "" },
+    Loot = { Items = {}, Options = {} },
     Raid = { Lobby = nil, EndedAt = nil, LastActionAt = 0, PatIdx = 1 },
-    Boss = { LastPromptAt = 0 },
+    Boss = { LastPromptAt = 0, StatusText = "" },
     Contract = { State = "off", Target = nil, UserId = nil, Pos = nil, LastActionAt = 0 },
     Bounty = { LastActionAt = 0, ActiveTargetName = nil },
     Patrol = { Idx = 1, LastStepAt = 0 },
@@ -555,21 +556,21 @@ local Config = {
     AutoQuest = false,
     AutoJob = false,
     AutoFarmHostiles = false,
-    SelectedFarmMobs = { "All Hostiles" },
+    SelectedFarmMob = "All Hostiles",
     FarmPatrol = true,
     FarmOffsetMode = "Behind",
     FarmDistance = 5.5,
 
     AutoCollectLoot = false,
-    SelectedLootItems = { "All Materials & Drops" },
+    SelectedLootItem = "Loot Bag",
 
     AutoRaid = false,
-    SelectedRaid = "Ton Room (ton)",
+    SelectedRaid = "Ton Room",
     RaidGrade = 1,
     AutoSkipRaidWait = true,
 
     AutoBoss = false,
-    SelectedBosses = { "Nearest Alive" },
+    SelectedBoss = "Choso",
 
     AutoStats = false,
     SelectedStats = { "Strength" },
@@ -741,6 +742,43 @@ local function getDisplayName(model)
     return model.Name
 end
 
+function Runtime.toTitleCase(str)
+    local s = tostring(str or ""):gsub("[%[%]]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if s == "" then return "" end
+    local res = s:gsub("(%a)([%w']*)", function(first, rest)
+        return string.upper(first) .. string.lower(rest)
+    end)
+    res = res:gsub("%f[%a]Npc%f[%A]", "NPC")
+    res = res:gsub("%f[%a]Npcs%f[%A]", "NPCs")
+    res = res:gsub("%f[%a]Esp%f[%A]", "ESP")
+    return res
+end
+
+function Runtime.pickSingleValue(val, fallback)
+    if type(val) == "string" and val ~= "" then
+        return val
+    elseif type(val) == "table" then
+        for _, item in ipairs(val) do
+            if type(item) == "string" and item ~= "" then
+                return item
+            elseif type(item) == "table" then
+                local lbl = item.Title or item.Name or item.Value
+                if type(lbl) == "string" and lbl ~= "" then
+                    return lbl
+                end
+            end
+        end
+        for k, v in pairs(val) do
+            if type(k) == "string" and v == true then
+                return k
+            elseif type(v) == "string" and v ~= "" then
+                return v
+            end
+        end
+    end
+    return fallback
+end
+
 function Runtime.normalizeSelection(val, fallback)
     local out = {}
     if type(val) == "string" then
@@ -844,13 +882,21 @@ local function isHostileTarget(myChar, model, allowPlayers, selectionFilter)
 
     if type(selectionFilter) == "table" then
         return isSelectionMatched(selectionFilter, "All Hostiles", model, isBoss, isCurse, isCurseUserOrNPC)
-    elseif type(selectionFilter) == "string" then
-        if selectionFilter == "Bosses Only" or selectionFilter == "Bosses" then
+    elseif type(selectionFilter) == "string" and selectionFilter ~= "" then
+        if selectionFilter == "All Hostiles" then
+            return true
+        elseif selectionFilter == "Bosses Only" or selectionFilter == "Bosses" then
             return isBoss
         elseif selectionFilter == "Curses Only" or selectionFilter == "All Curses" then
             return isCurse
         elseif selectionFilter == "Curse Users & NPCs" then
             return isCurseUserOrNPC or (not isCurse and isBoss)
+        else
+            local sLow = string.lower(selectionFilter)
+            local dName = string.lower(getDisplayName(model))
+            local mName = string.lower(model.Name)
+            local cKind = string.lower(tostring(model:GetAttribute("CurseKind") or ""))
+            return dName == sLow or mName == sLow or cKind == sLow or string.find(dName, sLow, 1, true) ~= nil
         end
     end
     return true
@@ -2554,20 +2600,20 @@ function Runtime.stepAutoStats()
 end
 
 function Runtime.normalizeLootName(raw)
-    local s = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    local s = tostring(raw or ""):gsub("[%[%]]", ""):gsub("^%s+", ""):gsub("%s+$", "")
     if s == "" then return "Dropped Item" end
     local low = string.lower(s)
-    if string.find(low, "mushroom", 1, true) then return "Wild mushroom"
+    if string.find(low, "mushroom", 1, true) then return "Wild Mushroom"
     elseif string.find(low, "herb", 1, true) or string.find(low, "weed", 1, true) then return "Herbs"
-    elseif string.find(low, "ore", 1, true) or string.find(low, "mine", 1, true) then return "Iron ore"
+    elseif string.find(low, "ore", 1, true) or string.find(low, "mine", 1, true) then return "Iron Ore"
     elseif string.find(low, "boulder", 1, true) or string.find(low, "stone", 1, true) or string.find(low, "rock", 1, true) then return "Stone"
     elseif string.find(low, "bamboo", 1, true) then return "Bamboo"
     elseif string.find(low, "tree", 1, true) or string.find(low, "wood", 1, true) or string.find(low, "log", 1, true) then return "Wood"
-    elseif string.find(low, "ice", 1, true) or string.find(low, "crystal", 1, true) then return "Ice shard"
-    elseif string.find(low, "lootbag", 1, true) or string.find(low, "loot bag", 1, true) then return "LootBag"
+    elseif string.find(low, "ice", 1, true) or string.find(low, "crystal", 1, true) then return "Ice Shard"
+    elseif string.find(low, "lootbag", 1, true) or string.find(low, "loot bag", 1, true) then return "Loot Bag"
     elseif string.find(low, "raidchest", 1, true) or string.find(low, "cache", 1, true) then return "Raid Cache"
     end
-    return s
+    return Runtime.toTitleCase(s)
 end
 
 function Runtime.scanPlaceLootables()
@@ -2601,7 +2647,7 @@ function Runtime.scanPlaceLootables()
             local pr = bag:FindFirstChildWhichIsA("ProximityPrompt", true)
             local root = getEntityRoot(bag)
             if root then
-                pushEntry("LootBag", bag, pr, root)
+                pushEntry("Loot Bag", bag, pr, root)
             end
         end
     end
@@ -2714,37 +2760,69 @@ function Runtime.scanPlaceLootables()
     end
     table.sort(namesList)
 
-    local opts = { "All Materials & Drops" }
-    for _, k in ipairs(namesList) do
-        table.insert(opts, k)
-    end
     Runtime.Loot.Items = found
+    return found, namesList
+end
+
+function Runtime.buildLootCatalog()
+    local set = {}
+    local function addOpt(raw)
+        local nm = Runtime.normalizeLootName(raw)
+        if nm ~= "" then set[nm] = true end
+    end
+
+    for _, baseName in ipairs({
+        "Loot Bag", "Cursed Orb", "Raid Cache", "Wild Mushroom", "Herbs", "Iron Ore", "Stone", "Bamboo", "Wood", "Ice Shard",
+        "Arrows", "Binding Cord", "Bound Crow Feather", "Courage Ember", "Curse Fang", "Curse Fragment", "Curse Hide",
+        "Cursed Ichor", "Cursed Ring", "Cursed Steel", "Cursed Tool Shard", "Death Painting's Blood", "Disaster Seed",
+        "Frozen Frame", "Kukuru Steel", "Mammoth Plate", "Pit Bone", "Refined Fragment", "Residue Sample", "Rika's Ribbon",
+        "Sealed Cursed Object", "Sealing Talisman", "Special Grade Core", "Special Grade Fragment", "Spirit Core",
+        "Sukuna's Finger", "Toji's Whetstone", "Volcano Heart", "Brother's Charm", "Ember Charm", "Frame Charm",
+        "Ring Charm", "Seed Charm", "Shell Charm", "Volcano Charm", "Whetstone Charm",
+        "Clan Signet", "Cracked Phone", "Gold Chain", "Gold Ring", "Jade Hairpin", "Old Coin", "Old Film Camera",
+        "Omamori", "Pearl Necklace", "Pocket Watch", "Silver Necklace", "Wristwatch",
+        "Severed Head", "Severed Head (Grade 4)", "Severed Head (Grade 3)", "Severed Head (Grade 2)",
+        "Severed Head (Semi-Grade 1)", "Severed Head (Grade 1)", "Severed Head (Special Grade)",
+    }) do
+        addOpt(baseName)
+    end
+
+    local itemsMod = Runtime.Modules.Items
+    if itemsMod and type(itemsMod.List) == "table" then
+        for _, v in pairs(itemsMod.List) do
+            if type(v) == "table" and v.Name then
+                local k = tostring(v.Kind or "")
+                if k == "Material" or k == "Cursed" or k == "Valuable" or k == "Consumable" then
+                    addOpt(v.Name)
+                end
+            end
+        end
+    end
+
+    local _, liveNames = Runtime.scanPlaceLootables()
+    for _, nm in ipairs(liveNames) do
+        addOpt(nm)
+    end
+
+    local opts = {}
+    for nm in pairs(set) do
+        table.insert(opts, nm)
+    end
+    table.sort(opts)
     Runtime.Loot.Options = opts
-    return found, opts
+    return opts
 end
 
 function Runtime.collectLoot(char, hrp)
     local now = os.clock()
     local found = Runtime.scanPlaceLootables()
-    local selected = Config.SelectedLootItems
-    local allowAll = true
-    local allowSet = {}
-    if type(selected) == "table" and #selected > 0 then
-        local specificCount = 0
-        for _, sel in ipairs(selected) do
-            if sel ~= "All Materials & Drops" then
-                specificCount = specificCount + 1
-                allowSet[string.lower(tostring(sel))] = true
-            end
-        end
-        if specificCount > 0 then
-            allowAll = false
-        end
-    end
+    local targetLow = string.lower(tostring(Config.SelectedLootItem or ""))
+    if targetLow == "" then return false end
 
     local best, bestDist = nil, math.huge
     for _, entry in ipairs(found) do
-        if allowAll or allowSet[string.lower(entry.Label)] then
+        local eLow = string.lower(entry.Label)
+        if eLow == targetLow or string.find(eLow, targetLow, 1, true) then
             local d = (entry.Pos - hrp.Position).Magnitude
             if d < bestDist then
                 bestDist = d
@@ -2835,7 +2913,7 @@ end
 
 trackThread(task.spawn(function()
     local lastMobScanAt = 0
-    local lastLootScanAt = 0
+    local lastBossCheckAt = 0
     while Running do
         local now = os.clock()
         local char = LocalPlayer.Character
@@ -2848,18 +2926,20 @@ trackThread(task.spawn(function()
             end
         end
 
-        if now - lastLootScanAt >= 2.0 then
-            lastLootScanAt = now
+        if now - lastBossCheckAt >= 1.0 then
+            lastBossCheckAt = now
             pcall(function()
-                local _, opts = Runtime.scanPlaceLootables()
-                local sig = table.concat(opts, "|")
-                if sig ~= Runtime.Loot.LastOptSig then
-                    Runtime.Loot.LastOptSig = sig
-                    local dd = Runtime.UI.LootDropdown
-                    if dd then
-                        if dd.Refresh then pcall(function() dd:Refresh(opts) end)
-                        elseif dd.SetValues then pcall(function() dd:SetValues(opts) end) end
-                        task.defer(function() Runtime.patchRegisteredDropdown(dd) end)
+                local para = Runtime.UI.BossStatusPara
+                if para and para.SetDesc then
+                    local statuses = Runtime.getBossStatuses()
+                    local lines = {}
+                    for _, st in ipairs(statuses) do
+                        table.insert(lines, Runtime.toTitleCase(st.def.Name) .. ": " .. st.detail)
+                    end
+                    local text = table.concat(lines, "\n")
+                    if text ~= Runtime.Boss.StatusText then
+                        Runtime.Boss.StatusText = text
+                        para:SetDesc(text)
                     end
                 end
             end)
@@ -2870,11 +2950,21 @@ trackThread(task.spawn(function()
             pcall(function()
                 local seen = {}
                 local dynamicNames = {}
+                local ck = Runtime.Modules.CurseKinds
+                if ck and type(ck.List) == "table" then
+                    for k, v in pairs(ck.List) do
+                        local nm = Runtime.toTitleCase((type(v) == "table" and (v.Name or v.Title)) or tostring(k))
+                        if nm ~= "" and not seen[nm] then
+                            seen[nm] = true
+                            table.insert(dynamicNames, nm)
+                        end
+                    end
+                end
                 local entities = getEntitiesFolder()
                 if entities then
                     for _, m in ipairs(entities:GetChildren()) do
                         if isHostileTarget(char, m, false, nil) then
-                            local nm = getDisplayName(m)
+                            local nm = Runtime.toTitleCase(getDisplayName(m))
                             if nm ~= "" and not seen[nm] then
                                 seen[nm] = true
                                 table.insert(dynamicNames, nm)
@@ -3266,51 +3356,16 @@ end
 
 function Runtime.stepBoss(char, hrp)
     local statuses = Runtime.getBossStatuses()
-    local selected = Config.SelectedBosses
-    local allowNearest = true
-    local allowSet = {}
-    if type(selected) == "table" and #selected > 0 then
-        for _, s in ipairs(selected) do
-            if s ~= "Nearest Alive" then
-                allowSet[string.lower(tostring(s))] = true
-                allowNearest = false
-            end
-        end
-    end
+    local targetName = string.lower(tostring(Config.SelectedBoss or ""))
+    if targetName == "" then return false end
 
     local chosen = nil
-    local bestDist = math.huge
     for _, st in ipairs(statuses) do
-        local nameMatch = allowNearest or allowSet[string.lower(st.def.Name)] == true
-        if nameMatch and st.model and not isDeadModel(st.model) then
-            local r = getEntityRoot(st.model)
-            if r then
-                local d = (r.Position - hrp.Position).Magnitude
-                if d < bestDist then
-                    bestDist = d
-                    chosen = st
-                end
-            end
+        if string.lower(st.def.Name) == targetName then
+            chosen = st
+            break
         end
     end
-
-    if not chosen then
-        bestDist = math.huge
-        for _, st in ipairs(statuses) do
-            local nameMatch = allowNearest or allowSet[string.lower(st.def.Name)] == true
-            if nameMatch and st.state == "READY" then
-                local doorPos = st.def.Door or (st.gate and getEntityRoot(st.gate) and getEntityRoot(st.gate).Position)
-                if doorPos then
-                    local d = (doorPos - hrp.Position).Magnitude
-                    if d < bestDist then
-                        bestDist = d
-                        chosen = st
-                    end
-                end
-            end
-        end
-    end
-
     if not chosen then return false end
 
     if chosen.model and not isDeadModel(chosen.model) then
@@ -3348,9 +3403,9 @@ function Runtime.stepBoss(char, hrp)
 end
 
 Runtime.Raid.Zones = {
-    ["Ton Room (ton)"] = { Key = "ton", Pos = Vector3.new(850, 95.25, -676) },
-    ["Disciplinary Pit (pit)"] = { Key = "pit", Pos = Vector3.new(1540, 83.35, -600) },
-    ["Cursed Warehouse (vault)"] = { Key = "vault", Pos = Vector3.new(-1719, 71.95, 607) },
+    ["Ton Room"] = { Key = "ton", Pos = Vector3.new(850, 95.25, -676) },
+    ["Disciplinary Pit"] = { Key = "pit", Pos = Vector3.new(1540, 83.35, -600) },
+    ["Cursed Warehouse"] = { Key = "vault", Pos = Vector3.new(-1719, 71.95, 607) },
 }
 
 if Runtime.Remotes.Raids and Runtime.Remotes.Raids:IsA("RemoteEvent") then
@@ -3413,7 +3468,7 @@ function Runtime.stepRaid(char, hrp)
         return true
     end
 
-    local zoneInfo = Runtime.Raid.Zones[Config.SelectedRaid] or Runtime.Raid.Zones["Ton Room (ton)"]
+    local zoneInfo = Runtime.Raid.Zones[Config.SelectedRaid] or Runtime.Raid.Zones["Ton Room"]
     local zonePos = zoneInfo.Pos
     for _, z in ipairs(CollectionService:GetTagged("RaidZone")) do
         if z:GetAttribute("Raid") == zoneInfo.Key then
@@ -3592,28 +3647,41 @@ function Runtime.buildTeleportCatalog()
     local list = {}
     local seen = {}
 
+    local function prettySpace(s)
+        local t = tostring(s or ""):gsub("[%[%]]", ""):gsub("_", " ")
+        t = t:gsub("(%l)(%u)", "%1 %2")
+        return Runtime.toTitleCase(t)
+    end
+
     local function addLoc(cat, name, pos)
-        if typeof(pos) ~= "Vector3" then return end
-        local cleanName = tostring(name or ""):gsub("[%[%]]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if typeof(pos) ~= "Vector3" or pos.Magnitude < 5 then return end
+        local cleanName = prettySpace(name)
         if cleanName == "" then return end
-        local key = cat .. "::" .. cleanName
+        local key = cat .. "::" .. string.lower(cleanName)
         if seen[key] then return end
+        for _, existing in ipairs(list) do
+            if existing.Category == cat and (existing.Pos - pos).Magnitude < 16 then
+                return
+            end
+        end
         seen[key] = true
         table.insert(list, { Category = cat, Name = cleanName, Label = cleanName, Pos = pos })
     end
 
-    addLoc("Key Places & Shrines", "Jujutsu High", Vector3.new(-1420, 62, 810))
-    addLoc("Key Places & Shrines", "Tokyo Shrine", Vector3.new(615, 3, 1115))
-    addLoc("Key Places & Shrines", "Magistrate Office", Vector3.new(224, 7, 1363))
-    addLoc("Key Places & Shrines", "Library", Vector3.new(-1810, 76, 827))
-    addLoc("Key Places & Shrines", "Kagenuma Bank", Vector3.new(314, 3, 1192))
-    addLoc("Key Places & Shrines", "Zenin Pit (Arena)", Vector3.new(-12000, 2602, 19000))
-    addLoc("Key Places & Shrines", "Black Market / Kagemura Broker", Vector3.new(415, 13, -2490))
+    addLoc("Key Places", "Jujutsu High", Vector3.new(-1420, 62, 810))
+    addLoc("Key Places", "Magistrate Office", Vector3.new(224, 7, 1363))
+    addLoc("Key Places", "Library", Vector3.new(-1810, 76, 827))
+    addLoc("Key Places", "Kagenuma Bank", Vector3.new(314, 3, 1192))
+    addLoc("Key Places", "Zenin Pit Arena", Vector3.new(-12000, 2619, 19198))
+    addLoc("Key Places", "Black Market / Kagemura", Vector3.new(415, 13, -2490))
+    addLoc("Key Places", "Operations Center", Vector3.new(102, 2, 1236))
+    addLoc("Key Places", "Abandoned School", Vector3.new(1014, 2, -70))
+    addLoc("Key Places", "Underground", Vector3.new(1221, 122, 727))
 
-    addLoc("Raids", "Ton Room (Raid)", Vector3.new(850, 95.25, -676))
-    addLoc("Raids", "Disciplinary Pit (Raid)", Vector3.new(1540, 83.35, -600))
-    addLoc("Raids", "Cursed Warehouse (Raid)", Vector3.new(-1719, 71.95, 607))
-    addLoc("Raids", "Pit Door", Vector3.new(1471, 88, -577))
+    addLoc("Raids", "Ton Room", Vector3.new(850, 95.25, -676))
+    addLoc("Raids", "Disciplinary Pit", Vector3.new(1540, 83.35, -600))
+    addLoc("Raids", "Cursed Warehouse", Vector3.new(-1719, 71.95, 607))
+    addLoc("Raids", "The Pit Door", Vector3.new(1471, 88, -577))
 
     for _, def in ipairs(Runtime.Boss.Defs) do
         if def.Door then
@@ -3630,6 +3698,7 @@ function Runtime.buildTeleportCatalog()
     addLoc("Shops & Services", "Weapon Shop - Kuchiba", Vector3.new(-3027, 25, 188))
     addLoc("Shops & Services", "Weapon Shop - Shimonuma", Vector3.new(812, 34, -1920))
     addLoc("Shops & Services", "Weapon Shop - Fuyumine", Vector3.new(1504, 48, -2503))
+    addLoc("Shops & Services", "Tailor - Kagenuma", Vector3.new(259, 3, 1196))
     addLoc("Shops & Services", "Tailor - Kuchiba", Vector3.new(-3030, 25, -4))
     addLoc("Shops & Services", "Tailor - Shimonuma", Vector3.new(774, 35, -1823))
     addLoc("Shops & Services", "Tailor - Fuyumine", Vector3.new(1431, 48, -2510))
@@ -3641,70 +3710,48 @@ function Runtime.buildTeleportCatalog()
     addLoc("Shops & Services", "Kagemura Smith", Vector3.new(352, 12, -2437))
     addLoc("Shops & Services", "Kagemura Cook", Vector3.new(312, 14, -2510))
 
-    for _, pinFolder in ipairs({ "ShopPins1129", "FoodShopPins", "JournalPins1211b" }) do
-        local pf = ReplicatedStorage:FindFirstChild(pinFolder)
-        if pf then
-            for k, v in pairs(pf:GetAttributes()) do
-                if typeof(v) == "Vector3" then
-                    local cat = pinFolder == "JournalPins1211b" and "Key Places & Shrines" or "Shops & Services"
-                    addLoc(cat, tostring(k), v)
-                end
-            end
-        end
-    end
-
     for _, shrine in ipairs(CollectionService:GetTagged("Shrine")) do
         local r = getEntityRoot(shrine)
-        if r then addLoc("Key Places & Shrines", "Shrine: " .. shrine.Name, r.Position) end
+        if r then
+            addLoc("Shrines", "Shrine - " .. shrine.Name, r.Position)
+        end
     end
 
     for _, z in ipairs(CollectionService:GetTagged("RaidZone")) do
         local r = getEntityRoot(z)
-        if r then addLoc("Raids", "RaidZone: " .. tostring(z:GetAttribute("Raid") or z.Name), r.Position) end
-    end
-
-    for _, bb in ipairs(CollectionService:GetTagged("BountyBoard")) do
-        local r = getEntityRoot(bb)
-        if r then addLoc("NPCs & Boards", "Bounty Board (" .. bb.Name .. ")", r.Position) end
+        if r then
+            addLoc("Raids", tostring(z:GetAttribute("Raid") or z.Name), r.Position)
+        end
     end
 
     local setup = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("Setup")
     if setup then
-        for _, child in ipairs(setup:GetChildren()) do
-            if child.Name == "Bathhouses" or child.Name == "Banks" or child.Name == "Shrines" then
+        local shrinesFolder = setup:FindFirstChild("Shrines")
+        if shrinesFolder then
+            for _, item in ipairs(shrinesFolder:GetChildren()) do
+                local r = getEntityRoot(item)
+                if r then addLoc("Shrines", "Shrine - " .. item.Name, r.Position) end
+            end
+        end
+        for _, childName in ipairs({ "Bathhouses", "Banks" }) do
+            local child = setup:FindFirstChild(childName)
+            if child then
                 for _, item in ipairs(child:GetChildren()) do
                     local r = getEntityRoot(item)
-                    if r then addLoc("Shops & Services", child.Name .. ": " .. item.Name, r.Position) end
-                end
-            elseif child.Name == "Kaisen" then
-                for _, npc in ipairs(child:GetDescendants()) do
-                    if npc:IsA("Model") then
-                        local r = getEntityRoot(npc)
-                        if r then addLoc("NPCs & Boards", "Kaisen: " .. npc.Name, r.Position) end
+                    if r then
+                        local prefix = childName == "Bathhouses" and "Bathhouse" or "Bank"
+                        local sub = tostring(item.Name):gsub("^Bathhouse_", ""):gsub("^Bank_", "")
+                        addLoc("Shops & Services", prefix .. " - " .. sub, r.Position)
                     end
                 end
             end
         end
     end
 
-    if Runtime.Modules.Regions and type(Runtime.Modules.Regions.LIST) == "table" then
-        for _, reg in ipairs(Runtime.Modules.Regions.LIST) do
-            if type(reg) == "table" and reg.Name then
-                local pos = nil
-                if type(reg.Boxes) == "table" and reg.Boxes[1] and typeof(reg.Boxes[1].CFrame) == "CFrame" then
-                    pos = reg.Boxes[1].CFrame.Position
-                elseif type(reg.Polys) == "table" and reg.Polys[1] and typeof(reg.Polys[1][1]) == "Vector2" then
-                    local pts = reg.Polys[1]
-                    local sx, sz = 0, 0
-                    for _, pt in ipairs(pts) do sx = sx + pt.X; sz = sz + pt.Y end
-                    pos = Vector3.new(sx / #pts, (reg.Y and reg.Y[1] or 20) + 12, sz / #pts)
-                end
-                if pos then addLoc("Regions / Districts", reg.Name, pos) end
-            end
-        end
-    end
-
     table.sort(list, function(a, b)
+        if Config.TeleportCategory == "All Locations" then
+            return a.Name < b.Name
+        end
         if a.Category == b.Category then return a.Name < b.Name end
         return a.Category < b.Category
     end)
@@ -3712,8 +3759,9 @@ function Runtime.buildTeleportCatalog()
     Runtime.Teleport.List = list
     Runtime.Teleport.ByLabel = {}
     local labels = {}
+    local activeCat = tostring(Config.TeleportCategory or "All Locations")
     for _, item in ipairs(list) do
-        if Config.TeleportCategory == "All Locations" or item.Category == Config.TeleportCategory then
+        if activeCat == "All Locations" or item.Category == activeCat then
             local lbl = item.Name
             if Runtime.Teleport.ByLabel[lbl] then
                 lbl = item.Name .. " - " .. item.Category
@@ -3724,6 +3772,31 @@ function Runtime.buildTeleportCatalog()
     end
     Runtime.Teleport.Labels = labels
     return labels
+end
+
+function Runtime.refreshTeleportUI(preserveSelection)
+    local refreshed = Runtime.buildTeleportCatalog()
+    if not (preserveSelection and Config.TeleportTarget ~= "" and Runtime.Teleport.ByLabel[Config.TeleportTarget]) then
+        Config.TeleportTarget = refreshed[1] or ""
+    end
+    local dd = Runtime.UI.TpDropdown
+    if dd then
+        if dd.Refresh then
+            pcall(function() dd:Refresh(refreshed) end)
+        elseif dd.SetValues then
+            pcall(function() dd:SetValues(refreshed) end)
+        end
+        if Config.TeleportTarget ~= "" then
+            if dd.Select then
+                pcall(function() dd:Select(Config.TeleportTarget) end)
+            elseif dd.Set then
+                pcall(function() dd:Set(Config.TeleportTarget) end)
+            end
+        end
+        task.defer(function()
+            Runtime.patchRegisteredDropdown(dd)
+        end)
+    end
 end
 
 function Runtime.teleportToPosition(pos)
@@ -3771,7 +3844,7 @@ trackThread(task.spawn(function()
                 end
 
                 if not handled and Config.AutoFarmHostiles then
-                    local enemy = getNearestHostile(math.huge, false, Config.SelectedFarmMobs)
+                    local enemy = getNearestHostile(math.huge, false, Config.SelectedFarmMob)
                     if enemy then
                         local eRoot = getEntityRoot(enemy)
                         if eRoot and not isInSafeZone(eRoot.Position) then
@@ -3931,7 +4004,9 @@ trackThread(task.spawn(function()
             end
 
             if Config.ESP_Material and myPos then
-                if #Runtime.Loot.Items == 0 then
+                local tNow = os.clock()
+                if #Runtime.Loot.Items == 0 or (tNow - (Runtime.Loot.LastEspScanAt or 0) >= 1.6) then
+                    Runtime.Loot.LastEspScanAt = tNow
                     Runtime.scanPlaceLootables()
                 end
                 for _, entry in ipairs(Runtime.Loot.Items) do
@@ -4022,14 +4097,6 @@ pcall(function()
         OnlyMobile = false,
         Enabled = true,
         Draggable = true,
-    })
-end)
-
-pcall(function()
-    Window:Tag({
-        Title = MENU_VERSION,
-        Icon = "sparkles",
-        Color = Color3.fromHex("#38bdf8"),
     })
 end)
 
@@ -4269,11 +4336,10 @@ Runtime.UI.FarmSec:Toggle({
 Runtime.UI.FarmMobDropdown = Runtime.registerDropdown(Runtime.UI.FarmSec:Dropdown({
     Title = "Mob Selection",
     Values = Runtime.Farm.Options,
-    Value = Config.SelectedFarmMobs,
-    Multi = true,
-    AllowNone = true,
+    Value = Config.SelectedFarmMob,
+    Multi = false,
     Callback = function(v)
-        Config.SelectedFarmMobs = Runtime.normalizeSelection(v, { "All Hostiles" })
+        Config.SelectedFarmMob = Runtime.pickSingleValue(v, "All Hostiles")
     end,
 }))
 
@@ -4281,8 +4347,8 @@ Runtime.UI.FarmTab:Divider()
 
 Runtime.UI.LootSec = Runtime.UI.FarmTab:Section({ Title = "Auto Loot", Opened = true })
 do
-    local _, initialLootOpts = Runtime.scanPlaceLootables()
-    Runtime.Loot.LastOptSig = table.concat(initialLootOpts, "|")
+    local initialLootOpts = Runtime.buildLootCatalog()
+    Config.SelectedLootItem = initialLootOpts[1] or "Loot Bag"
     Runtime.UI.LootSec:Toggle({
         Title = "Auto Loot",
         Value = false,
@@ -4293,11 +4359,10 @@ do
     Runtime.UI.LootDropdown = Runtime.registerDropdown(Runtime.UI.LootSec:Dropdown({
         Title = "Material / Item Selection",
         Values = initialLootOpts,
-        Value = Config.SelectedLootItems,
-        Multi = true,
-        AllowNone = true,
+        Value = Config.SelectedLootItem,
+        Multi = false,
         Callback = function(v)
-            Config.SelectedLootItems = Runtime.normalizeSelection(v, { "All Materials & Drops" })
+            Config.SelectedLootItem = Runtime.pickSingleValue(v, Config.SelectedLootItem)
         end,
     }))
 end
@@ -4315,11 +4380,11 @@ Runtime.UI.AutoRaidToggle = Runtime.UI.RaidSec:Toggle({
 })
 Runtime.registerDropdown(Runtime.UI.RaidSec:Dropdown({
     Title = "Raid Zone",
-    Values = { "Ton Room (ton)", "Disciplinary Pit (pit)", "Cursed Warehouse (vault)" },
-    Value = "Ton Room (ton)",
+    Values = { "Ton Room", "Disciplinary Pit", "Cursed Warehouse" },
+    Value = "Ton Room",
     Multi = false,
     Callback = function(v)
-        Config.SelectedRaid = v
+        Config.SelectedRaid = Runtime.pickSingleValue(v, "Ton Room")
     end,
 }))
 Runtime.registerDropdown(Runtime.UI.RaidSec:Dropdown({
@@ -4328,7 +4393,7 @@ Runtime.registerDropdown(Runtime.UI.RaidSec:Dropdown({
     Value = "1",
     Multi = false,
     Callback = function(v)
-        Config.RaidGrade = tonumber(v) or 1
+        Config.RaidGrade = tonumber(Runtime.pickSingleValue(v, "1")) or 1
     end,
 }))
 Runtime.UI.RaidSec:Toggle({
@@ -4349,19 +4414,23 @@ Runtime.UI.RaidSec:Button({
 Runtime.UI.FarmTab:Divider()
 
 Runtime.UI.BossSec = Runtime.UI.FarmTab:Section({ Title = "Auto Boss", Opened = true })
+Runtime.UI.BossStatusPara = Runtime.UI.BossSec:Paragraph({
+    Title = "Live Boss Status",
+    Desc = "Scanning Bosses...",
+})
 do
-    local bossNames = { "Nearest Alive" }
+    local bossNames = {}
     for _, def in ipairs(Runtime.Boss.Defs) do
-        table.insert(bossNames, def.Name)
+        table.insert(bossNames, Runtime.toTitleCase(def.Name))
     end
+    Config.SelectedBoss = bossNames[1] or "Choso"
     Runtime.registerDropdown(Runtime.UI.BossSec:Dropdown({
         Title = "Selection",
         Values = bossNames,
-        Value = Config.SelectedBosses,
-        Multi = true,
-        AllowNone = true,
+        Value = Config.SelectedBoss,
+        Multi = false,
         Callback = function(v)
-            Config.SelectedBosses = Runtime.normalizeSelection(v, { "Nearest Alive" })
+            Config.SelectedBoss = Runtime.pickSingleValue(v, Config.SelectedBoss)
         end,
     }))
 end
@@ -4390,42 +4459,42 @@ Runtime.UI.VisualTab = Window:Tab({ Title = "Visual", Icon = "eye" })
 
 Runtime.UI.ESPSec = Runtime.UI.VisualTab:Section({ Title = "ESP", Opened = true })
 Runtime.UI.ESPSec:Toggle({
-    Title = "Esp Npc",
+    Title = "ESP NPC",
     Value = false,
     Callback = function(v)
         Config.ESP_NPC = v
     end,
 })
 Runtime.UI.ESPSec:Toggle({
-    Title = "Esp Curse",
+    Title = "ESP Curse",
     Value = false,
     Callback = function(v)
         Config.ESP_Curse = v
     end,
 })
 Runtime.UI.ESPSec:Toggle({
-    Title = "Esp Boss",
+    Title = "ESP Boss",
     Value = false,
     Callback = function(v)
         Config.ESP_Boss = v
     end,
 })
 Runtime.UI.ESPSec:Toggle({
-    Title = "Esp player",
+    Title = "ESP Player",
     Value = false,
     Callback = function(v)
         Config.ESP_Players = v
     end,
 })
 Runtime.UI.ESPSec:Toggle({
-    Title = "Esp Material",
+    Title = "ESP Material",
     Value = false,
     Callback = function(v)
         Config.ESP_Material = v
     end,
 })
 Runtime.UI.ESPSec:Toggle({
-    Title = "Esp shrine",
+    Title = "ESP Shrine",
     Value = false,
     Callback = function(v)
         Config.ESP_Shrines = v
@@ -4437,7 +4506,7 @@ Runtime.UI.VisualTab:Divider()
 Runtime.UI.DisplaySec = Runtime.UI.VisualTab:Section({ Title = "Display & Effects", Opened = true })
 Runtime.UI.DisplaySec:Toggle({
     Title = "Low-FX / FPS Boost",
-    Desc = "Disables heavy particles & global shadows for smoother mobile FPS.",
+    Desc = "Disables Heavy Particles & Global Shadows For Smoother Mobile FPS.",
     Value = false,
     Callback = function(v)
         Config.LowFXMode = v
@@ -4446,7 +4515,7 @@ Runtime.UI.DisplaySec:Toggle({
 })
 Runtime.UI.DisplaySec:Toggle({
     Title = "No Fog & Clear Vision",
-    Desc = "Removes map fog, atmosphere haze, and WorldFocus blur.",
+    Desc = "Removes Map Fog, Atmosphere Haze, And WorldFocus Blur.",
     Value = false,
     Callback = function(v)
         Config.NoFog = v
@@ -4532,24 +4601,12 @@ do
 
     Runtime.registerDropdown(Runtime.UI.TeleportSec:Dropdown({
         Title = "Map Location",
-        Values = { "All Locations", "Key Places & Shrines", "Bosses", "Raids", "Shops & Services", "Regions / Districts", "NPCs & Boards" },
+        Values = { "All Locations", "Key Places", "Shrines", "Bosses", "Raids", "Shops & Services" },
         Value = "All Locations",
         Multi = false,
         Callback = function(v)
-            Config.TeleportCategory = v
-            local refreshed = Runtime.buildTeleportCatalog()
-            Config.TeleportTarget = refreshed[1] or ""
-            local dd = Runtime.UI.TpDropdown
-            if dd then
-                if dd.Refresh then
-                    pcall(function() dd:Refresh(refreshed) end)
-                elseif dd.SetValues then
-                    pcall(function() dd:SetValues(refreshed) end)
-                end
-                task.defer(function()
-                    Runtime.patchRegisteredDropdown(dd)
-                end)
-            end
+            Config.TeleportCategory = Runtime.pickSingleValue(v, "All Locations")
+            Runtime.refreshTeleportUI(false)
         end,
     }))
 
@@ -4559,7 +4616,7 @@ do
         Value = Config.TeleportTarget,
         Multi = false,
         Callback = function(v)
-            Config.TeleportTarget = v
+            Config.TeleportTarget = Runtime.pickSingleValue(v, Config.TeleportTarget)
         end,
     }))
 
@@ -4578,21 +4635,7 @@ do
         Title = "Refresh",
         Icon = "refresh-cw",
         Callback = function()
-            local refreshed = Runtime.buildTeleportCatalog()
-            if not Runtime.Teleport.ByLabel[Config.TeleportTarget] then
-                Config.TeleportTarget = refreshed[1] or ""
-            end
-            local dd = Runtime.UI.TpDropdown
-            if dd then
-                if dd.Refresh then
-                    pcall(function() dd:Refresh(refreshed) end)
-                elseif dd.SetValues then
-                    pcall(function() dd:SetValues(refreshed) end)
-                end
-                task.defer(function()
-                    Runtime.patchRegisteredDropdown(dd)
-                end)
-            end
+            Runtime.refreshTeleportUI(true)
         end,
     })
 end
@@ -4676,7 +4719,7 @@ _env.ZeroSnowUnload = UnloadFn
 pcall(function()
     WindUI:Notify({
         Title = MENU_TITLE,
-        Content = "ZeroSnow loaded! Optimized for DeltaX & Calamity.",
+        Content = "ZeroSnow Loaded! Optimized For DeltaX & Calamity.",
         Icon = MENU_ICON,
         Duration = 3,
     })
