@@ -238,17 +238,46 @@ local CombatParryMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFir
 local CombatGuardFXMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("GuardFX")
 
 local BowTargetMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Bow") and WeaponsReplicatorFolder.Bow:FindFirstChild("Target")
+local BowArrowMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Bow") and WeaponsReplicatorFolder.Bow:FindFirstChild("Arrow")
 local GlockTargetMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Glock") and WeaponsReplicatorFolder.Glock:FindFirstChild("Target")
+local GlockShotMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Glock") and WeaponsReplicatorFolder.Glock:FindFirstChild("Shot")
+local DualPistolsShotMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("DualPistols") and WeaponsReplicatorFolder.DualPistols:FindFirstChild("Shot")
+local RunAttackMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("RunAttack")
+local ThrownToolMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("ThrownTool")
+local RapierHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Rapier") and WeaponsReplicatorFolder.Rapier:FindFirstChild("Heavy")
+local RapierBarrageMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Rapier") and WeaponsReplicatorFolder.Rapier:FindFirstChild("Barrage")
+local RapierThrustMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Rapier") and WeaponsReplicatorFolder.Rapier:FindFirstChild("Thrust")
+local KatanaHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Katana") and WeaponsReplicatorFolder.Katana:FindFirstChild("Heavy")
+local TantoHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Tanto") and WeaponsReplicatorFolder.Tanto:FindFirstChild("Heavy")
+local AxeHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Axe") and WeaponsReplicatorFolder.Axe:FindFirstChild("Heavy")
+local PlayfulCloudHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("PlayfulCloud") and WeaponsReplicatorFolder.PlayfulCloud:FindFirstChild("Heavy")
+local PlayfulCloudSwingMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("PlayfulCloud") and WeaponsReplicatorFolder.PlayfulCloud:FindFirstChild("Swing")
+local SplitSoulHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("SplitSoul") and WeaponsReplicatorFolder.SplitSoul:FindFirstChild("Heavy")
+local ThousandMilesHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("ThousandMiles") and WeaponsReplicatorFolder.ThousandMiles:FindFirstChild("Heavy")
+local ThousandMilesSwingMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("ThousandMiles") and WeaponsReplicatorFolder.ThousandMiles:FindFirstChild("Swing")
+local KamutokeHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Kamutoke") and WeaponsReplicatorFolder.Kamutoke:FindFirstChild("Heavy")
+local FistCritMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Fist") and WeaponsReplicatorFolder.Fist:FindFirstChild("FistCritical")
+local FeralCritMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Feral") and WeaponsReplicatorFolder.Feral:FindFirstChild("FistCritical")
 
 local BossMahoragaMod = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Mahoraga")
 local BossOgiMod = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Ogi")
 local BossTojiMod = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Toji")
 
+local GeneralRushMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("General") and AbilitiesReplicatorFolder.General:FindFirstChild("Rush")
+local KatanaBattoMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Katana") and AbilitiesReplicatorFolder.Katana:FindFirstChild("BattoDraw")
 local ShrineDismantleMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Shrine") and AbilitiesReplicatorFolder.Shrine:FindFirstChild("Dismantle")
+local ShrineWebDismantleMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Shrine") and AbilitiesReplicatorFolder.Shrine:FindFirstChild("WebDismantle")
+local ShrineCleaveMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Shrine") and AbilitiesReplicatorFolder.Shrine:FindFirstChild("Cleave")
 local DisasterFireBlastMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Disaster Flames") and AbilitiesReplicatorFolder["Disaster Flames"]:FindFirstChild("FireBlast")
 local DischargeBlastMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Cursed Energy Discharge") and AbilitiesReplicatorFolder["Cursed Energy Discharge"]:FindFirstChild("Discharge")
 local PiercingBloodMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Blood Manipulation") and AbilitiesReplicatorFolder["Blood Manipulation"]:FindFirstChild("PiercingBlood")
 local ReversalRedMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Limitless") and AbilitiesReplicatorFolder.Limitless:FindFirstChild("ReversalRed")
+local LapseBlueMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Limitless") and AbilitiesReplicatorFolder.Limitless:FindFirstChild("LapseBlue")
+local HollowPurpleMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Limitless") and AbilitiesReplicatorFolder.Limitless:FindFirstChild("HollowPurple")
+local AngelMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Technique Extinguishment") and AbilitiesReplicatorFolder["Technique Extinguishment"]:FindFirstChild("Angel")
+local DivergentFistMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Strength") and AbilitiesReplicatorFolder.Strength:FindFirstChild("DivergentFist")
+local FrameRushMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Projection Sorcery") and AbilitiesReplicatorFolder["Projection Sorcery"]:FindFirstChild("FrameRush")
+local PureLoveMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Rika") and AbilitiesReplicatorFolder.Rika:FindFirstChild("PureLove")
 
 local PhoneRemote = RemotesFolder and RemotesFolder:FindFirstChild("Phone")
 local MissionActionRemote = RemotesFolder and RemotesFolder:FindFirstChild("MissionAction")
@@ -287,8 +316,18 @@ local NON_ATTACK_ANIMS = {
     Left = true, Right = true, Idle1 = true,
 }
 
-local function classifyAnimName(animName)
+local WEAPON_SWING_TIMINGS = {
+    Axe = 0.40,
+    Rapier = 0.27,
+    PlayfulCloud = 0.32,
+    InvertedSpear = 0.28,
+    DualPistols = 0.28,
+    Bow = 0.24,
+}
+
+local function classifyAnimName(animName, pathHint)
     local lower = string.lower(animName or "")
+    local hint = string.lower(pathHint or "")
     if lower == "" then return nil, false, false end
     if string.find(lower, "idle", 1, true)
         or string.find(lower, "walk", 1, true)
@@ -298,6 +337,8 @@ local function classifyAnimName(animName)
         or string.find(lower, "victim", 1, true)
         or string.find(lower, "carried", 1, true)
         or string.find(lower, "equip", 1, true)
+        or string.find(lower, "parried", 1, true)
+        or string.find(lower, "blockreact", 1, true)
     then
         return nil, false, false
     end
@@ -319,8 +360,23 @@ local function classifyAnimName(animName)
         or string.find(lower, "mahocut", 1, true) ~= nil
         or string.find(lower, "rain", 1, true) ~= nil
         or string.find(lower, "doubleshot", 1, true) ~= nil
+        or string.find(lower, "cuts", 1, true) ~= nil
+        or string.find(lower, "kicks", 1, true) ~= nil
+        or string.find(hint, "barrage", 1, true) ~= nil
+        or string.find(hint, "flurry", 1, true) ~= nil
+        or string.find(hint, "threestroke", 1, true) ~= nil
+        or string.find(hint, "fullmoon", 1, true) ~= nil
+        or string.find(hint, "triplekick", 1, true) ~= nil
+        or string.find(hint, "turbocombo", 1, true) ~= nil
 
     local hitAt = HitGuess
+    for weaponName, val in pairs(WEAPON_SWING_TIMINGS) do
+        if string.find(hint, string.lower(weaponName), 1, true) then
+            hitAt = val
+            break
+        end
+    end
+
     if isCrit then
         hitAt = 0.42
     elseif string.find(lower, "lunge", 1, true)
@@ -334,9 +390,14 @@ local function classifyAnimName(animName)
         or string.find(lower, "dive", 1, true)
         or string.find(lower, "stomp", 1, true)
         or string.find(lower, "kick", 1, true)
+        or string.find(lower, "reach", 1, true)
     then
         hitAt = 0.35
-    elseif string.find(lower, "shot", 1, true) then
+    elseif string.find(lower, "runattack", 1, true)
+        or string.find(lower, "thrust", 1, true)
+        or string.find(lower, "shot", 1, true)
+        or string.find(lower, "draw", 1, true)
+    then
         hitAt = 0.24
     elseif string.find(lower, "bite", 1, true)
         or string.find(lower, "slash", 1, true)
@@ -351,9 +412,14 @@ local function classifyAnimName(animName)
         or string.find(lower, "hurl", 1, true)
         or string.find(lower, "reap", 1, true)
         or string.find(lower, "breath", 1, true)
+        or string.find(lower, "cut", 1, true)
+        or string.find(lower, "palm", 1, true)
+        or string.find(lower, "sweep", 1, true)
+        or string.find(lower, "attempt", 1, true)
+        or string.find(lower, "swing", 1, true)
         or isMulti
     then
-        hitAt = 0.28
+        hitAt = 0.26
     end
 
     return hitAt, isCrit, isMulti
@@ -365,24 +431,28 @@ do
         if not rootFolder then return end
         for _, desc in ipairs(rootFolder:GetDescendants()) do
             if desc:IsA("Animation") and not NON_ATTACK_ANIMS[desc.Name] then
-                local numId = string.match(desc.AnimationId or "", "%d+")
-                if numId then
-                    local attrDelay = desc:GetAttribute("HitAt")
-                        or desc:GetAttribute("Windup")
-                        or desc:GetAttribute("Release")
-                        or desc:GetAttribute("Delay")
-                    local guessHitAt, isCrit, isMulti = classifyAnimName(desc.Name)
-                    local exactHitAt = HitAtMap[numId]
-                    local finalHitAt = exactHitAt or tonumber(attrDelay) or guessHitAt
-                    if finalHitAt then
-                        local prev = AttackAnimMeta[numId]
-                        if not prev or exactHitAt then
-                            AttackAnimMeta[numId] = {
-                                hitAt = finalHitAt,
-                                isCrit = isCrit,
-                                multiHit = isMulti,
-                                name = desc.Name,
-                            }
+                local parentName = desc.Parent and desc.Parent.Name or ""
+                if parentName ~= "Parried" and parentName ~= "BlockReact" and parentName ~= "Cancels" then
+                    local numId = string.match(desc.AnimationId or "", "%d+")
+                    if numId then
+                        local attrDelay = desc:GetAttribute("HitAt")
+                            or desc:GetAttribute("Windup")
+                            or desc:GetAttribute("Release")
+                            or desc:GetAttribute("Delay")
+                        local fullHint = desc:GetFullName()
+                        local guessHitAt, isCrit, isMulti = classifyAnimName(desc.Name, fullHint)
+                        local exactHitAt = HitAtMap[numId]
+                        local finalHitAt = exactHitAt or tonumber(attrDelay) or guessHitAt
+                        if finalHitAt then
+                            local prev = AttackAnimMeta[numId]
+                            if not prev or exactHitAt then
+                                AttackAnimMeta[numId] = {
+                                    hitAt = finalHitAt,
+                                    isCrit = isCrit,
+                                    multiHit = isMulti,
+                                    name = desc.Name,
+                                }
+                            end
                         end
                     end
                 end
@@ -414,6 +484,7 @@ local Running = true
 local Connections = {}
 local Threads = {}
 local EnemyAnimConns = {}
+local PendingAnimWaiters = {}
 local ParryWatcherConns = {}
 local PendingParry = {}
 local FeintStamp = {}
@@ -424,6 +495,14 @@ local ParryState = {
     BlockToken = 0,
     BlockStartedAt = 0,
     HoldM1Until = 0,
+    AvgDt = 0.0167,
+    LastDt = 0.0167,
+    LastTrackScanAt = 0,
+    LastFeintAt = 0,
+    HandledTracks = setmetatable({}, { __mode = "k" }),
+    EntitiesRef = nil,
+    TenShadowsRef = nil,
+    PlayersWatched = false,
 }
 local LastAttackAt = 0
 local LastCritAt = 0
@@ -570,6 +649,15 @@ local function isAllied(myChar, targetChar)
         local ok, allied = pcall(Factions.Allied, myChar, targetChar)
         if ok and allied then return true end
     end
+    local summonOf = targetChar:GetAttribute("SummonOf")
+    if type(summonOf) == "number" and summonOf == LocalPlayer.UserId then
+        return true
+    end
+    return false
+end
+
+local function isOwnOrOwnSummon(myChar, targetChar)
+    if not targetChar or targetChar == myChar then return true end
     local summonOf = targetChar:GetAttribute("SummonOf")
     if type(summonOf) == "number" and summonOf == LocalPlayer.UserId then
         return true
@@ -806,6 +894,46 @@ local function resetParryState()
     ParryState.HoldM1Until = 0
 end
 
+function ParryState.getLead()
+    local rtt = getNetworkRTT()
+    local effDt = math.clamp(math.max(ParryState.AvgDt or 0.0167, (ParryState.LastDt or 0.0167) * 0.80), 0.008, 0.11)
+    return math.clamp(rtt + 0.036 + effDt * 0.72, 0.055, 0.36)
+end
+
+function ParryState.getHoldSec()
+    local effDt = math.clamp(math.max(ParryState.AvgDt or 0.0167, ParryState.LastDt or 0.0167), 0.008, 0.11)
+    return math.clamp(PerfectWindow + effDt + 0.038, 0.135, 0.25)
+end
+
+local function needFeintForParry(beh, now)
+    if beh then
+        if beh:HasCooldown("Feint") or beh:GetBehavior("Blocking") ~= nil then
+            return false
+        end
+        return beh:HasTag("Swing") or beh:HasTag("Action") or beh:GetBehavior("Swing") ~= nil
+    end
+    return (now - LastAttackAt) <= 0.25 and (now - ParryState.LastFeintAt) >= 0.12
+end
+
+function ParryState.tryPreFeint(now, deadlineAt)
+    if (now - ParryState.LastFeintAt) < 0.08 then
+        return false
+    end
+    local beh = getMyBehavior()
+    if needFeintForParry(beh, now) then
+        ParryState.LastFeintAt = now
+        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, deadlineAt + 0.18)
+        fireInput("M2", true, {})
+        task.delay(0.016, function()
+            if Running then
+                fireInput("M2", false, {})
+            end
+        end)
+        return true
+    end
+    return false
+end
+
 local function executeParryBlock()
     if not Running or not Config.AutoParry then return end
     local char = LocalPlayer.Character
@@ -813,23 +941,27 @@ local function executeParryBlock()
     if char:GetAttribute("Dead") or char:GetAttribute("KnockedDown") or char:GetAttribute("Carried") then return end
 
     local now = os.clock()
-    if now - LastParryAt < 0.065 then return end
+    if now - LastParryAt < 0.058 then return end
 
     local beh = getMyBehavior()
     if beh and (beh:HasTag("Stun") or beh:HasTag("TrueStun")) then
         return
     end
 
+    -- Active fresh PerfectWindow is already open on this exact beat
+    if ParryState.Blocking and (now - ParryState.BlockStartedAt) <= 0.045 then
+        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, now + 0.12)
+        return
+    end
+
     ParryState.BlockToken = ParryState.BlockToken + 1
     local tok = ParryState.BlockToken
 
-    local holdSec = math.max(PerfectWindow + 0.03, 0.13)
+    local holdSec = ParryState.getHoldSec()
     LastParryAt = now
     ParryState.HoldM1Until = now + holdSec + 0.04
 
-    local needFeint = beh and (beh:HasTag("Swing") or beh:HasTag("Action") or beh:GetBehavior("Swing") ~= nil)
-        and not beh:HasCooldown("Feint")
-        and not beh:GetBehavior("Blocking")
+    local needFeint = needFeintForParry(beh, now)
 
     local function pressAndReleaseBlock()
         if not Running or not Config.AutoParry or ParryState.BlockToken ~= tok then return end
@@ -850,14 +982,13 @@ local function executeParryBlock()
             fireInput("Block", false, {})
         end
         if needFeint then
+            ParryState.LastFeintAt = now
             fireInput("M2", true, {})
         end
-        task.spawn(function()
+        task.defer(function()
+            if not Running or not Config.AutoParry or ParryState.BlockToken ~= tok then return end
             if needFeint then
-                task.wait(0.018)
                 fireInput("M2", false, {})
-            else
-                task.wait(0.012)
             end
             pressAndReleaseBlock()
         end)
@@ -878,8 +1009,7 @@ end
 local function isThreatToMe(attacker, myRoot, explicitVictim, origin, dir, projRadius, maxRangeHint)
     if not attacker or not attacker.Parent or not myRoot then return false, nil end
     local myChar = LocalPlayer.Character
-    if not myChar or attacker == myChar then return false, nil end
-    if isAllied(myChar, attacker) or isCivilian(attacker) then return false, nil end
+    if not myChar or isOwnOrOwnSummon(myChar, attacker) or isCivilian(attacker) then return false, nil end
 
     if explicitVictim ~= nil then
         if explicitVictim == myChar or explicitVictim == LocalPlayer then
@@ -908,15 +1038,15 @@ local function isThreatToMe(attacker, myRoot, explicitVictim, origin, dir, projR
     if not eRoot then return false, nil end
     local toMe = myRoot.Position - eRoot.Position
     local dist = toMe.Magnitude
-    if dist <= 52 then
+    if dist <= 32 then
         return true, nil
     end
-    if dist <= 200 then
+    if dist <= 220 then
         local toMeDir = toMe.Unit
         local lookDot = eRoot.CFrame.LookVector:Dot(toMeDir)
         local moveDot = eRoot.AssemblyLinearVelocity:Dot(toMeDir)
-        if lookDot >= 0.30
-            or moveDot >= 10
+        if lookDot >= 0.25
+            or moveDot >= 8
             or attacker:GetAttribute("Boss") ~= nil
             or attacker:GetAttribute("BossId") ~= nil
             or tonumber(attacker:GetAttribute("KaisenAggro")) == LocalPlayer.UserId
@@ -928,17 +1058,32 @@ local function isThreatToMe(attacker, myRoot, explicitVictim, origin, dir, projR
     return false, nil
 end
 
+local function isShotPointedAtMe(attacker, myRoot, targetPos)
+    if not attacker or not attacker.Parent or not myRoot or typeof(targetPos) ~= "Vector3" then
+        return false
+    end
+    local eRoot = getEntityRoot(attacker)
+    if not eRoot then return false end
+    local origin = eRoot.Position
+    local seg = targetPos - origin
+    local segLen = seg.Magnitude
+    if segLen < 0.5 then return false end
+    local unit = seg / segLen
+    local proj = (myRoot.Position - origin):Dot(unit)
+    if proj < -4 or proj > segLen + 14 then return false end
+    local closest = origin + unit * math.clamp(proj, 0, segLen)
+    return (myRoot.Position - closest).Magnitude <= 12
+end
+
 local function enqueueParry(slotKey, attacker, rawDelay, isCrit, opts)
     if not Running or not Config.AutoParry then return end
     local myChar, myRoot = getMyChar()
-    if not myChar or not myRoot or not attacker or attacker == myChar then return end
-    if isAllied(myChar, attacker) or isCivilian(attacker) then return end
-    if isDeadModel(attacker) then return end
+    if not myChar or not myRoot or not attacker or isOwnOrOwnSummon(myChar, attacker) then return end
+    if isCivilian(attacker) or isDeadModel(attacker) then return end
 
     local opts2 = opts or {}
     local isProj = opts2.isProjectile == true
-    local rtt = getNetworkRTT()
-    local targetLead = math.clamp(rtt + 0.042, 0.055, 0.28)
+    local targetLead = ParryState.getLead()
     local now = os.clock()
     local safeRawDelay = math.max(0, tonumber(rawDelay) or HitGuess)
     local waitSec = math.max(0, safeRawDelay - targetLead)
@@ -946,12 +1091,12 @@ local function enqueueParry(slotKey, attacker, rawDelay, isCrit, opts)
 
     local existing = PendingParry[slotKey]
     if existing and not isProj then
-        if (now - existing.scheduledAt) < 0.09 and not opts2.track and existing.track then
+        if (now - existing.scheduledAt) < 0.09 and not opts2.track and existing.track and (existing.fireAt - now) <= (waitSec + 0.08) then
             return
         end
     end
 
-    PendingParry[slotKey] = {
+    local entry = {
         key = slotKey,
         attacker = attacker,
         fireAt = now + waitSec,
@@ -960,6 +1105,7 @@ local function enqueueParry(slotKey, attacker, rawDelay, isCrit, opts)
         launchAt = now + windupSec,
         leadSec = targetLead,
         isCrit = isCrit == true,
+        multiHit = opts2.multiHit == true,
         track = opts2.track,
         rawHitAt = opts2.rawHitAt,
         isProjectile = isProj,
@@ -968,7 +1114,28 @@ local function enqueueParry(slotKey, attacker, rawDelay, isCrit, opts)
         speed = opts2.speed,
         radius = opts2.radius,
         explicitVictim = opts2.explicitVictim,
+        preFeinted = false,
+        timerArmed = false,
     }
+    PendingParry[slotKey] = entry
+
+    if waitSec <= 0.08 and ParryState.tryPreFeint and ParryState.tryPreFeint(now, entry.fireAt) then
+        entry.preFeinted = true
+    end
+
+    if waitSec <= 0.004 and ParryState.processEntry then
+        entry.timerArmed = true
+        ParryState.processEntry(slotKey, entry, now, myRoot)
+    elseif waitSec <= 0.11 and ParryState.processEntry then
+        entry.timerArmed = true
+        task.delay(waitSec + 0.001, function()
+            if not Running or not Config.AutoParry then return end
+            local _, curRoot = getMyChar()
+            if curRoot and PendingParry[slotKey] == entry then
+                ParryState.processEntry(slotKey, entry, os.clock(), curRoot)
+            end
+        end)
+    end
 end
 
 local function getEarliestParryDelay()
@@ -1006,7 +1173,7 @@ local function resolveActiveTrackTiming(attacker, fallbackDelay)
             local numId = string.match(tr.Animation.AnimationId or "", "%d+")
             local meta = numId and AttackAnimMeta[numId]
             if not meta then
-                local gHit, gCrit, gMulti = classifyAnimName(tr.Animation.Name)
+                local gHit, gCrit, gMulti = classifyAnimName(tr.Animation.Name, tr.Animation:GetFullName())
                 if gHit then
                     meta = { hitAt = gHit, isCrit = gCrit, multiHit = gMulti, name = tr.Animation.Name }
                 end
@@ -1017,7 +1184,7 @@ local function resolveActiveTrackTiming(attacker, fallbackDelay)
                     rawHit = tr.Length * 0.65
                 end
                 local spd = math.max(math.abs(tr.Speed), 0.25)
-                local rem = math.max(0, (rawHit / spd) - tr.TimePosition)
+                local rem = math.max(0, (rawHit - tr.TimePosition) / spd)
                 if rem < bestRem then
                     bestRem = rem
                     bestTrack = tr
@@ -1027,14 +1194,14 @@ local function resolveActiveTrackTiming(attacker, fallbackDelay)
         end
     end
     if bestTrack and bestMeta then
-        return bestRem, bestTrack, bestMeta.hitAt
+        return bestRem, bestTrack, bestMeta.hitAt, bestMeta.multiHit
     end
-    return fallbackDelay, nil, nil
+    return fallbackDelay, nil, nil, false
 end
 
 -- Layer A: Full-Range VisualPacket Telegraph Detection
 if VisualPacket and VisualPacket.OnClientEvent then
-    trackConn(VisualPacket.OnClientEvent:Connect(function(packet)
+    local function handleVisualPacket(packet)
         if not Running or not Config.AutoParry then return end
         if type(packet) ~= "table" or type(packet.Props) ~= "table" then return end
 
@@ -1077,14 +1244,189 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        -- Ranged Target Warnings (Bow / Glock / DualPistols -> Victim at ANY range)
+        -- Ranged Target Warnings & Free-Aim Shots (Bow / Glock / DualPistols / ThrownTool)
         if (BowTargetMod and visual == BowTargetMod) or (GlockTargetMod and visual == GlockTargetMod) then
-            if props.Victim == myChar then
-                local waitTime = tonumber(props.Time) or 0.42
-                enqueueParry(attacker, attacker, waitTime, false, {
+            if props.Victim == myChar and not props.Cancel then
+                local waitTime = tonumber(props.Time) or 0.35
+                enqueueParry(attacker, attacker, waitTime, props.Heavy == true or props.Power == true, {
                     isProjectile = true,
                     explicitVictim = myChar,
                 })
+            end
+            return
+        end
+
+        if (GlockShotMod and visual == GlockShotMod) or (DualPistolsShotMod and visual == DualPistolsShotMod) then
+            if isShotPointedAtMe(attacker, myRoot, props.To) then
+                enqueueParry("Shot_" .. tostring(attacker), attacker, 0.01, props.Heavy == true, {
+                    isProjectile = true,
+                })
+            end
+            return
+        end
+
+        if BowArrowMod and visual == BowArrowMod then
+            local origin = props.Origin or props.From
+            local dir = props.Direction or (typeof(props.To) == "Vector3" and typeof(origin) == "Vector3" and (props.To - origin) or nil)
+            if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" and dir.Magnitude > 0.05 then
+                local speed = tonumber(props.Speed) or 220
+                local range = tonumber(props.Range) or 160
+                local threat, rayDist = isThreatToMe(attacker, myRoot, props.Victim, origin, dir, 12, range)
+                if threat then
+                    local travel = (rayDist or 0) / math.max(speed, 1)
+                    enqueueParry(props.Id or ("Arrow_" .. tostring(attacker)), attacker, travel, props.Heavy == true, {
+                        isProjectile = true,
+                        origin = origin,
+                        dir = dir,
+                        speed = speed,
+                        radius = 12,
+                        explicitVictim = props.Victim,
+                    })
+                end
+            end
+            return
+        end
+
+        if ThrownToolMod and visual == ThrownToolMod then
+            local origin = props.Origin or props.From
+            local dir = props.Direction or (typeof(props.To) == "Vector3" and typeof(origin) == "Vector3" and (props.To - origin) or nil)
+            if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" and dir.Magnitude > 0.05 then
+                local speed = tonumber(props.Speed) or 160
+                local threat, rayDist = isThreatToMe(attacker, myRoot, props.Victim, origin, dir, 12, 160)
+                if threat then
+                    enqueueParry("Throw_" .. tostring(attacker), attacker, (rayDist or 0) / math.max(speed, 1), false, {
+                        isProjectile = true,
+                        origin = origin,
+                        dir = dir,
+                        speed = speed,
+                        radius = 12,
+                    })
+                end
+            elseif isThreatToMe(attacker, myRoot, props.Victim) then
+                enqueueParry(attacker, attacker, 0.22, false)
+            end
+            return
+        end
+
+        -- Player PvP Weapon Heavies, Gap-Closers & Abilities
+        if (RunAttackMod and visual == RunAttackMod) or (GeneralRushMod and visual == GeneralRushMod and props.Index == "Go") or (FrameRushMod and visual == FrameRushMod) then
+            if isThreatToMe(attacker, myRoot, props.Face or props.Victim) then
+                enqueueParry(attacker, attacker, 0.20, false)
+            end
+            return
+        end
+
+        if KatanaBattoMod and visual == KatanaBattoMod then
+            if props.Index == "Set" or props.Index == "Draw" then
+                if isThreatToMe(attacker, myRoot, props.Victim) then
+                    enqueueParry(attacker, attacker, props.Index == "Set" and 0.20 or 0.04, true)
+                end
+            end
+            return
+        end
+
+        if ShrineCleaveMod and visual == ShrineCleaveMod then
+            if props.Index == "Blitz" or props.Index == "Begin" then
+                if isThreatToMe(attacker, myRoot, props.Victim) then
+                    local t = tonumber(props.Time) or 0.16
+                    enqueueParry(attacker, attacker, t, false, { multiHit = true })
+                end
+            end
+            return
+        end
+
+        if ShrineWebDismantleMod and visual == ShrineWebDismantleMod then
+            if typeof(props.Center) == "Vector3" and typeof(props.Direction) == "Vector3" then
+                local speed = tonumber(props.Speed) or 175
+                local threat, rayDist = isThreatToMe(attacker, myRoot, nil, props.Center, props.Direction, 18, 120)
+                if threat then
+                    enqueueParry(props.Id or ("WebD_" .. tostring(attacker)), attacker, (rayDist or 0) / math.max(speed, 1), false, {
+                        isProjectile = true,
+                        origin = props.Center,
+                        dir = props.Direction,
+                        speed = speed,
+                        radius = 18,
+                    })
+                end
+            end
+            return
+        end
+
+        if RapierBarrageMod and visual == RapierBarrageMod then
+            if isThreatToMe(attacker, myRoot, props.Victim) then
+                enqueueParry(attacker, attacker, 0.28, false, { multiHit = true })
+            end
+            return
+        end
+
+        if (RapierHeavyMod and visual == RapierHeavyMod)
+            or (RapierThrustMod and visual == RapierThrustMod)
+            or (KatanaHeavyMod and visual == KatanaHeavyMod)
+            or (TantoHeavyMod and visual == TantoHeavyMod)
+            or (AxeHeavyMod and visual == AxeHeavyMod)
+            or (PlayfulCloudHeavyMod and visual == PlayfulCloudHeavyMod)
+            or (PlayfulCloudSwingMod and visual == PlayfulCloudSwingMod)
+            or (SplitSoulHeavyMod and visual == SplitSoulHeavyMod)
+            or (ThousandMilesHeavyMod and visual == ThousandMilesHeavyMod)
+            or (ThousandMilesSwingMod and visual == ThousandMilesSwingMod)
+            or (KamutokeHeavyMod and visual == KamutokeHeavyMod)
+            or (FistCritMod and visual == FistCritMod)
+            or (FeralCritMod and visual == FeralCritMod)
+            or (DivergentFistMod and visual == DivergentFistMod)
+            or (LapseBlueMod and visual == LapseBlueMod)
+            or (AngelMod and visual == AngelMod)
+        then
+            if isThreatToMe(attacker, myRoot, props.Victim) then
+                local hitDelay, activeTrack, rawHit, isMulti = resolveActiveTrackTiming(attacker, 0.24)
+                enqueueParry(attacker, attacker, hitDelay, true, {
+                    track = activeTrack,
+                    rawHitAt = rawHit,
+                    multiHit = isMulti,
+                })
+            end
+            return
+        end
+
+        if HollowPurpleMod and visual == HollowPurpleMod then
+            local origin = props.Origin
+            local dir = props.Direction
+            if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" then
+                local speed = tonumber(props.Speed) or 180
+                local range = tonumber(props.Range) or 260
+                local threat, rayDist = isThreatToMe(attacker, myRoot, nil, origin, dir, 24, range)
+                if threat then
+                    enqueueParry(props.Id or ("Purple_" .. tostring(attacker)), attacker, (rayDist or 0) / math.max(speed, 1), true, {
+                        isProjectile = true,
+                        origin = origin,
+                        dir = dir,
+                        speed = speed,
+                        radius = 24,
+                    })
+                end
+            end
+            return
+        end
+
+        if PureLoveMod and visual == PureLoveMod then
+            local origin = props.Origin
+            local dir = props.Direction
+            if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" and dir.Magnitude > 0.05 then
+                local range = tonumber(props.Range) or 220
+                local threat, rayDist = isThreatToMe(attacker, myRoot, props.Victim, origin, dir, 22, range)
+                if threat then
+                    local speed = tonumber(props.Speed) or 260
+                    local windup = (props.Index == "Charge") and 0.65 or 0.01
+                    local travel = (rayDist or 0) / math.max(speed, 1)
+                    enqueueParry(props.Id or ("PureLove_" .. tostring(attacker)), attacker, windup + travel, true, {
+                        isProjectile = true,
+                        windup = windup,
+                        origin = origin,
+                        dir = dir,
+                        speed = speed,
+                        radius = 22,
+                        explicitVictim = props.Victim,
+                    })
+                end
             end
             return
         end
@@ -1241,23 +1583,25 @@ if VisualPacket and VisualPacket.OnClientEvent then
             if not threat then return end
 
             local isCrit = (props.Spot == "Critical")
-            local fallbackDelay = isCrit and 0.42 or HitGuess
-            local hitDelay, activeTrack, rawHit = resolveActiveTrackTiming(attacker, fallbackDelay)
+            local fallbackDelay = isCrit and 0.40 or 0.22
+            local hitDelay, activeTrack, rawHit, isMulti = resolveActiveTrackTiming(attacker, fallbackDelay)
             enqueueParry(attacker, attacker, hitDelay, isCrit, {
                 track = activeTrack,
                 rawHitAt = rawHit,
+                multiHit = isMulti,
             })
 
             -- If track had not replicated yet on exact packet frame, refine on next frame
             if not activeTrack then
                 task.defer(function()
                     if not Running or not Config.AutoParry or not PendingParry[attacker] then return end
-                    local refinedDelay, tr, rHit = resolveActiveTrackTiming(attacker, nil)
+                    local refinedDelay, tr, rHit, mHit = resolveActiveTrackTiming(attacker, nil)
                     if tr and refinedDelay and PendingParry[attacker] then
                         local now = os.clock()
                         local lead = PendingParry[attacker].leadSec or 0.08
                         PendingParry[attacker].track = tr
                         PendingParry[attacker].rawHitAt = rHit
+                        PendingParry[attacker].multiHit = mHit == true
                         PendingParry[attacker].fireAt = now + math.max(0, refinedDelay - lead)
                     end
                 end)
@@ -1266,32 +1610,74 @@ if VisualPacket and VisualPacket.OnClientEvent then
             local threat = isThreatToMe(attacker, myRoot, props.Victim)
             if not threat then return end
             local now = os.clock()
-            if not PendingParry[attacker] and (now - (LastParryTriggerBy[attacker] or 0) > 0.22) then
-                local hitDelay, activeTrack, rawHit = resolveActiveTrackTiming(attacker, 0.08)
-                enqueueParry(attacker, attacker, math.min(hitDelay, 0.14), false, {
+            if not PendingParry[attacker] and (now - (LastParryTriggerBy[attacker] or 0) > 0.16) then
+                local hitDelay, activeTrack, rawHit, isMulti = resolveActiveTrackTiming(attacker, 0.08)
+                enqueueParry(attacker, attacker, math.min(hitDelay, 0.13), false, {
                     track = activeTrack,
                     rawHitAt = rawHit,
+                    multiHit = isMulti,
                 })
             end
         end
+    end
+
+    trackConn(VisualPacket.OnClientEvent:Connect(function(packet)
+        pcall(handleVisualPacket, packet)
     end))
 end
 
 -- Layer B: Event-driven Animator.AnimationPlayed Hook (Humanoid + AnimationController)
+local function clearAnimWaiter(model)
+    local w = PendingAnimWaiters[model]
+    if w then
+        pcall(function() w:Disconnect() end)
+        PendingAnimWaiters[model] = nil
+    end
+end
+
 local function attachEntityAnimator(model)
-    if not model or not model.Parent or EnemyAnimConns[model] then return end
+    if not model or not model.Parent then return end
     local char = LocalPlayer.Character
-    if char and model == char then return end
+    if char and isOwnOrOwnSummon(char, model) then return end
     if isCivilian(model) then return end
 
     local anim = getEntityAnimator(model)
-    if not anim then return end
+    local existing = EnemyAnimConns[model]
+    if existing then
+        if existing.anim == anim and anim and anim.Parent then
+            return
+        end
+        pcall(function() existing.conn:Disconnect() end)
+        EnemyAnimConns[model] = nil
+    end
 
-    EnemyAnimConns[model] = anim.AnimationPlayed:Connect(function(track)
+    if not anim then
+        if not PendingAnimWaiters[model] then
+            PendingAnimWaiters[model] = model.DescendantAdded:Connect(function(desc)
+                if not Running or not Config.AutoParry then
+                    clearAnimWaiter(model)
+                    return
+                end
+                if desc:IsA("Animator") then
+                    clearAnimWaiter(model)
+                    task.defer(function()
+                        if Running and Config.AutoParry and model.Parent then
+                            attachEntityAnimator(model)
+                        end
+                    end)
+                end
+            end)
+        end
+        return
+    end
+
+    clearAnimWaiter(model)
+
+    local conn = anim.AnimationPlayed:Connect(function(track)
         if not Running or not Config.AutoParry then return end
         local myChar, myRoot = getMyChar()
-        if not myChar or not myRoot or model == myChar then return end
-        if isDeadModel(model) or isAllied(myChar, model) or isCivilian(model) then return end
+        if not myChar or not myRoot or isOwnOrOwnSummon(myChar, model) then return end
+        if isDeadModel(model) or isCivilian(model) then return end
 
         local animObj = track.Animation
         if not animObj then return end
@@ -1300,7 +1686,7 @@ local function attachEntityAnimator(model)
         local numId = string.match(animObj.AnimationId or "", "%d+")
         local meta = numId and AttackAnimMeta[numId]
         if not meta then
-            local gHit, gCrit, gMulti = classifyAnimName(animObj.Name)
+            local gHit, gCrit, gMulti = classifyAnimName(animObj.Name, animObj:GetFullName())
             if not gHit then return end
             meta = { hitAt = gHit, isCrit = gCrit, multiHit = gMulti, name = animObj.Name }
         end
@@ -1313,19 +1699,27 @@ local function attachEntityAnimator(model)
             rawHitAt = track.Length * 0.65
         end
         local spd = math.max(math.abs(track.Speed), 0.25)
-        local rem = math.max(0, (rawHitAt / spd) - track.TimePosition)
+        local rem = math.max(0, (rawHitAt - track.TimePosition) / spd)
 
         enqueueParry(model, model, rem, meta.isCrit, {
             track = track,
             rawHitAt = rawHitAt,
+            multiHit = meta.multiHit,
         })
     end)
+
+    EnemyAnimConns[model] = { conn = conn, anim = anim }
 end
 
 local function cleanupAnimHook(model)
-    local conn = EnemyAnimConns[model]
-    if conn then
-        pcall(function() conn:Disconnect() end)
+    clearAnimWaiter(model)
+    local entry = EnemyAnimConns[model]
+    if entry then
+        if type(entry) == "table" and entry.conn then
+            pcall(function() entry.conn:Disconnect() end)
+        else
+            pcall(function() entry:Disconnect() end)
+        end
         EnemyAnimConns[model] = nil
     end
     cancelPendingParryForAttacker(model)
@@ -1338,6 +1732,27 @@ local function clearWatcherConns()
         pcall(function() c:Disconnect() end)
     end
     table.clear(ParryWatcherConns)
+    ParryState.EntitiesRef = nil
+    ParryState.TenShadowsRef = nil
+    ParryState.PlayersWatched = false
+    for m in pairs(PendingAnimWaiters) do
+        clearAnimWaiter(m)
+    end
+end
+
+local function hookPlayerWatcher(plr)
+    if not plr or plr == LocalPlayer then return end
+    if plr.Character then
+        attachEntityAnimator(plr.Character)
+    end
+    table.insert(ParryWatcherConns, plr.CharacterAdded:Connect(function(newChar)
+        if not Running or not Config.AutoParry then return end
+        task.defer(function()
+            if Running and Config.AutoParry and newChar.Parent then
+                attachEntityAnimator(newChar)
+            end
+        end)
+    end))
 end
 
 local function syncAllAnimHooks()
@@ -1354,11 +1769,12 @@ local function syncAllAnimHooks()
     local entities = getEntitiesFolder()
     if entities then
         for _, model in ipairs(entities:GetChildren()) do
-            if model ~= char and not isDeadModel(model) and not isCivilian(model) then
+            if not isOwnOrOwnSummon(char, model) and not isDeadModel(model) and not isCivilian(model) then
                 attachEntityAnimator(model)
             end
         end
-        if #ParryWatcherConns == 0 then
+        if ParryState.EntitiesRef ~= entities then
+            ParryState.EntitiesRef = entities
             table.insert(ParryWatcherConns, entities.ChildAdded:Connect(function(child)
                 if not Running or not Config.AutoParry then return end
                 task.defer(function()
@@ -1367,33 +1783,43 @@ local function syncAllAnimHooks()
                     end
                 end)
             end))
-
-            local tenShadows = Workspace:FindFirstChild("TenShadows")
-            if tenShadows then
-                table.insert(ParryWatcherConns, tenShadows.ChildAdded:Connect(function(child)
-                    if not Running or not Config.AutoParry then return end
-                    task.defer(function()
-                        if Running and Config.AutoParry and child.Parent then
-                            attachEntityAnimator(child)
-                        end
-                    end)
-                end))
-            end
         end
     end
 
     local tenShadows = Workspace:FindFirstChild("TenShadows")
     if tenShadows then
         for _, model in ipairs(tenShadows:GetChildren()) do
-            if model:IsA("Model") and not isDeadModel(model) then
+            if model:IsA("Model") and not isOwnOrOwnSummon(char, model) and not isDeadModel(model) then
                 attachEntityAnimator(model)
             end
         end
+        if ParryState.TenShadowsRef ~= tenShadows then
+            ParryState.TenShadowsRef = tenShadows
+            table.insert(ParryWatcherConns, tenShadows.ChildAdded:Connect(function(child)
+                if not Running or not Config.AutoParry then return end
+                task.defer(function()
+                    if Running and Config.AutoParry and child.Parent then
+                        attachEntityAnimator(child)
+                    end
+                end)
+            end))
+        end
+    end
+
+    if not ParryState.PlayersWatched then
+        ParryState.PlayersWatched = true
+        for _, plr in ipairs(Players:GetPlayers()) do
+            hookPlayerWatcher(plr)
+        end
+        table.insert(ParryWatcherConns, Players.PlayerAdded:Connect(function(plr)
+            if not Running or not Config.AutoParry then return end
+            hookPlayerWatcher(plr)
+        end))
     end
 
     for _, plr in ipairs(Players:GetPlayers()) do
         local pChar = plr.Character
-        if pChar and pChar ~= char then
+        if pChar and pChar ~= char and not isDeadModel(pChar) then
             attachEntityAnimator(pChar)
         end
     end
@@ -1503,81 +1929,215 @@ local function performAttackCycle(forcedTarget)
     fireInput("M1", true, getM1Payload())
 end
 
-trackConn(RunService.Heartbeat:Connect(function()
-    if not Running then return end
-    local char, hrp, hum = getMyChar()
-    if not char then return end
-
-    -- Anti-hang Block release failsafe
-    local now = os.clock()
-    if ParryState.Blocking and (now - ParryState.BlockStartedAt >= 0.25) then
-        ParryState.BlockToken = ParryState.BlockToken + 1
-        ParryState.Blocking = false
-        fireInput("Block", false, {})
-    end
-
-    -- Precision Deadline-Queue Auto Parry Processor
-    if Config.AutoParry then
-        for k, entry in pairs(PendingParry) do
-            local attacker = entry.attacker
-            local valid = true
-            if not attacker or not attacker.Parent then
-                if not entry.isProjectile then valid = false end
-            elseif not entry.isProjectile then
-                if isDeadModel(attacker) then
+function ParryState.processEntry(k, entry, now, hrp)
+    local attacker = entry.attacker
+    local valid = true
+    if not attacker or not attacker.Parent then
+        if not entry.isProjectile then valid = false end
+    elseif not entry.isProjectile then
+        if isDeadModel(attacker) then
+            valid = false
+        else
+            local feintAt = FeintStamp[attacker]
+            if feintAt and feintAt >= entry.scheduledAt then
+                valid = false
+            elseif entry.track then
+                if not entry.track.IsPlaying then
                     valid = false
-                else
-                    local feintAt = FeintStamp[attacker]
-                    if feintAt and feintAt >= entry.scheduledAt then
+                elseif entry.rawHitAt then
+                    local rHit = entry.rawHitAt
+                    if entry.track.Length and entry.track.Length > 0.05 and rHit > entry.track.Length * 0.90 then
+                        rHit = entry.track.Length * 0.65
+                    end
+                    local spd = math.max(math.abs(entry.track.Speed), 0.25)
+                    if (entry.track.TimePosition - rHit) / spd > 0.09 then
                         valid = false
-                    elseif entry.track then
-                        if not entry.track.IsPlaying then
-                            valid = false
-                        elseif entry.rawHitAt then
-                            local rHit = entry.rawHitAt
-                            if entry.track.Length and entry.track.Length > 0.05 and rHit > entry.track.Length * 0.90 then
-                                rHit = entry.track.Length * 0.65
-                            end
-                            local spd = math.max(math.abs(entry.track.Speed), 0.25)
-                            local rem = math.max(0, (rHit / spd) - entry.track.TimePosition)
-                            entry.fireAt = now + math.max(0, rem - entry.leadSec)
-                        end
-                    end
-                end
-            elseif entry.origin and entry.dir and entry.speed then
-                local threat, rayDist = isThreatToMe(attacker, hrp, entry.explicitVictim, entry.origin, entry.dir, entry.radius or 16, 350)
-                if threat and rayDist then
-                    local traveled = math.max(0, now - (entry.launchAt or entry.scheduledAt)) * entry.speed
-                    local remDist = math.max(0, rayDist - traveled)
-                    local windupRem = math.max(0, (entry.launchAt or now) - now)
-                    local remTime = windupRem + (remDist / math.max(entry.speed, 1))
-                    entry.fireAt = now + math.max(0, remTime - entry.leadSec)
-                elseif not threat and now > (entry.hitAt + 0.20) then
-                    valid = false
-                end
-            end
-
-            if not valid then
-                PendingParry[k] = nil
-            elseif now >= entry.fireAt then
-                if (now - LastParryAt) < 0.065 then
-                    if ParryState.Blocking and (now - ParryState.BlockStartedAt) <= 0.085 and entry.hitAt <= (ParryState.BlockStartedAt + 0.095) then
-                        -- Active PerfectWindow already covers this simultaneous hit
-                        PendingParry[k] = nil
                     else
-                        entry.fireAt = LastParryAt + 0.065
-                    end
-                else
-                    PendingParry[k] = nil
-                    local okThreat = entry.isProjectile or isThreatToMe(attacker, hrp, entry.explicitVictim)
-                    if okThreat then
-                        LastParryTriggerBy[attacker] = now
-                        executeParryBlock()
+                        local lead = ParryState.getLead()
+                        local rem = math.max(0, (rHit - entry.track.TimePosition) / spd)
+                        entry.leadSec = lead
+                        entry.hitAt = now + rem
+                        entry.fireAt = now + math.max(0, rem - lead)
                     end
                 end
             end
         end
+    elseif entry.origin and entry.dir and entry.speed then
+        local threat, rayDist = isThreatToMe(attacker, hrp, entry.explicitVictim, entry.origin, entry.dir, entry.radius or 16, 350)
+        if threat and rayDist then
+            local lead = ParryState.getLead()
+            local traveled = math.max(0, now - (entry.launchAt or entry.scheduledAt)) * entry.speed
+            local remDist = math.max(0, rayDist - traveled)
+            local windupRem = math.max(0, (entry.launchAt or now) - now)
+            local remTime = windupRem + (remDist / math.max(entry.speed, 1))
+            entry.leadSec = lead
+            entry.hitAt = now + remTime
+            entry.fireAt = now + math.max(0, remTime - lead)
+        elseif not threat and now > (entry.hitAt + 0.20) then
+            valid = false
+        end
     end
+
+    if not valid then
+        PendingParry[k] = nil
+        return
+    end
+
+    -- Proactive pre-feint before deadline so M1 never introduces post-deadline delay
+    if not entry.preFeinted then
+        local preHorizon = 0.052 + math.clamp(ParryState.AvgDt or 0.0167, 0.016, 0.065)
+        if now >= entry.fireAt - preHorizon then
+            if ParryState.tryPreFeint(now, entry.fireAt) then
+                entry.preFeinted = true
+            end
+        end
+    end
+
+    if now >= entry.fireAt then
+        if now > (entry.hitAt + 0.09) then
+            PendingParry[k] = nil
+            return
+        end
+        if (now - LastParryAt) < 0.058 then
+            if ParryState.Blocking and (now - ParryState.BlockStartedAt) <= 0.090 and entry.hitAt <= (ParryState.BlockStartedAt + 0.105) then
+                -- Active PerfectWindow already covers this simultaneous hit
+                PendingParry[k] = nil
+            else
+                entry.fireAt = LastParryAt + 0.058
+            end
+        else
+            PendingParry[k] = nil
+            local okThreat = entry.isProjectile or isThreatToMe(attacker, hrp, entry.explicitVictim)
+            if okThreat then
+                LastParryTriggerBy[attacker] = now
+                if entry.track and not entry.multiHit then
+                    ParryState.HandledTracks[entry.track] = now
+                end
+                executeParryBlock()
+                if entry.multiHit and entry.track and entry.track.IsPlaying then
+                    local trackLen = entry.track.Length or 0
+                    local spd = math.max(math.abs(entry.track.Speed), 0.25)
+                    local trackRem = trackLen > 0 and ((trackLen - entry.track.TimePosition) / spd) or 0.5
+                    if trackRem > 0.15 then
+                        local nextLead = ParryState.getLead()
+                        PendingParry[k] = {
+                            key = k,
+                            attacker = attacker,
+                            fireAt = now + math.max(0.065, 0.165 - nextLead),
+                            hitAt = now + 0.17,
+                            scheduledAt = now,
+                            launchAt = now,
+                            leadSec = nextLead,
+                            isCrit = false,
+                            multiHit = true,
+                            track = entry.track,
+                            rawHitAt = nil,
+                            isProjectile = false,
+                            explicitVictim = entry.explicitVictim,
+                            preFeinted = false,
+                            timerArmed = false,
+                        }
+                    end
+                end
+            end
+        end
+    elseif not entry.timerArmed then
+        local remFire = entry.fireAt - now
+        if remFire > 0 and remFire <= 0.095 then
+            entry.timerArmed = true
+            task.delay(remFire + 0.001, function()
+                if not Running or not Config.AutoParry then return end
+                local _, curRoot = getMyChar()
+                if curRoot and PendingParry[k] == entry then
+                    ParryState.processEntry(k, entry, os.clock(), curRoot)
+                end
+            end)
+        end
+    end
+end
+
+function ParryState.scanActiveTracks(now, hrp, myChar)
+    if (now - ParryState.LastTrackScanAt) < 0.03 then return end
+    ParryState.LastTrackScanAt = now
+
+    local function checkModel(model)
+        if not model or not model.Parent or PendingParry[model] then return end
+        if isOwnOrOwnSummon(myChar, model) or isDeadModel(model) or isCivilian(model) then return end
+        local mRoot = getEntityRoot(model)
+        if not mRoot or (mRoot.Position - hrp.Position).Magnitude > 55 then return end
+
+        local rem, tr, rawHit, isMulti = resolveActiveTrackTiming(model, nil)
+        if not tr or not rem or rem > 0.42 then return end
+
+        local prevHandled = ParryState.HandledTracks[tr]
+        if prevHandled and (now - prevHandled) < 0.55 and tr.TimePosition >= 0.08 then
+            return
+        end
+        if rawHit and tr.TimePosition > (rawHit + 0.05) then
+            return
+        end
+        if not isThreatToMe(model, hrp) then return end
+
+        enqueueParry(model, model, rem, false, {
+            track = tr,
+            rawHitAt = rawHit,
+            multiHit = isMulti,
+        })
+    end
+
+    for model in pairs(EnemyAnimConns) do
+        checkModel(model)
+    end
+    for _, plr in ipairs(Players:GetPlayers()) do
+        local pChar = plr.Character
+        if pChar and pChar ~= myChar then
+            checkModel(pChar)
+        end
+    end
+end
+
+function ParryState.step(frameDt)
+    if not Running then return end
+    pcall(function()
+        local myChar, hrp = getMyChar()
+        if not myChar or not hrp then return end
+
+        local now = os.clock()
+        if type(frameDt) == "number" and frameDt > 0 and frameDt < 0.5 then
+            local clampedDt = math.clamp(frameDt, 0.008, 0.12)
+            ParryState.LastDt = clampedDt
+            ParryState.AvgDt = ParryState.AvgDt * 0.78 + clampedDt * 0.22
+        end
+
+        -- Dynamic anti-hang Block release failsafe
+        local maxHold = math.max(0.24, ParryState.getHoldSec() + 0.05)
+        if ParryState.Blocking and (now - ParryState.BlockStartedAt >= maxHold) then
+            ParryState.BlockToken = ParryState.BlockToken + 1
+            ParryState.Blocking = false
+            fireInput("Block", false, {})
+        end
+
+        if Config.AutoParry then
+            ParryState.scanActiveTracks(now, hrp, myChar)
+            for k, entry in pairs(PendingParry) do
+                ParryState.processEntry(k, entry, now, hrp)
+            end
+        end
+    end)
+end
+
+-- PreSimulation step fires before Heartbeat Networker clientFlush (eliminates 1-frame packet lag)
+trackConn(RunService.PreSimulation:Connect(function()
+    if not Running or not Config.AutoParry then return end
+    ParryState.step(nil)
+end))
+
+trackConn(RunService.Heartbeat:Connect(function(dt)
+    if not Running then return end
+    local char, hrp, hum = getMyChar()
+    if not char then return end
+
+    ParryState.step(dt)
 
     -- Fast Attack loop (respects Parry mutex)
     if Config.FastAttack and not shouldPauseAttackForParry() then
