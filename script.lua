@@ -1,4 +1,4 @@
--- Update v1
+-- v2
 local _env = (type(getgenv) == "function" and getgenv()) or _G
 if _env.ZeroSnowUnload then
     pcall(_env.ZeroSnowUnload)
@@ -298,11 +298,12 @@ local Runtime = {
     BlockAnimIds = {},
     GuardActiveUntil = setmetatable({}, { __mode = "k" }),
     NoFog = { Active = false, Bound = false, SavedLighting = nil, SavedAtmos = nil, SavedDOF = nil },
-    Combat = { ChargeUntil = 0, LastChargePulse = 0, LastChargeSent = false, LastChargeWindowAt = 0, LastWeaponDrawAt = 0, M1StreakCount = 0, LastM1CountedAt = 0, ActiveTarget = nil, ActiveUntil = 0, SkillCooldowns = setmetatable({}, { __mode = "k" }) },
+    Combat = { ChargeUntil = 0, LastChargePulse = 0, LastChargeSent = false, LastChargeWindowAt = 0, LastWeaponDrawAt = 0, M1StreakCount = 0, LastM1CountedAt = 0, ActiveTarget = nil, ActiveUntil = 0, SkillCooldowns = setmetatable({}, { __mode = "k" }), Evading = false, EvadeBasePos = nil, ReturnCF = nil },
+    Clash = { BusyUntil = 0, Seq = 0, Pendings = {}, Sent = {} },
     Settings = { Ready = false, SavePending = false, File = "ZeroSnow/settings.json", FallbackFile = "zerosnow_settings.json" },
     Farm = { Options = { "All Hostiles", "All Curses", "Curse Users & NPCs", "Bosses" }, LastOptSig = "" },
     Loot = { Items = {}, Options = {} },
-    Raid = { Lobby = nil, EndedAt = nil, LastActionAt = 0, PatIdx = 1 },
+    Raid = { Lobby = nil, EndedAt = nil, LastActionAt = 0, LastLeaveAt = 0, PatIdx = 1 },
     Boss = { LastPromptAt = 0, StatusText = "" },
     Contract = { State = "off", Target = nil, UserId = nil, Pos = nil, LastActionAt = 0 },
     Bounty = { LastActionAt = 0, ActiveTargetName = nil },
@@ -556,6 +557,10 @@ local UnloadFn = nil
 
 local Config = {
     AutoParry = false,
+    LowHpEvade = false,
+    LowHpThreshold = 35,
+    RecoverHpThreshold = 85,
+    LowHpHeight = 120,
 
     AutoQuest = false,
     AutoJob = false,
@@ -572,6 +577,7 @@ local Config = {
     SelectedRaid = "Ton Room",
     RaidGrade = 1,
     AutoSkipRaidWait = true,
+    AutoLeaveRaid = false,
 
     AutoBoss = false,
     SelectedBoss = "Choso",
@@ -1250,7 +1256,7 @@ local function releaseParryBlock(tokenMatch)
     end
     if ParryState.Blocking then
         ParryState.Blocking = false
-        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, os.clock() + 0.02)
+        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, os.clock() + 0.012)
         fireInput("Block", false, {})
     end
 end
@@ -1320,18 +1326,18 @@ local function executeParryBlock()
     local holdSec = ParryState.getHoldSec()
     local maxCrowdHit = 0
     for _, pe in pairs(PendingParry) do
-        if type(pe.hitAt) == "number" and pe.hitAt >= now and pe.hitAt <= (now + 0.36) and pe.hitAt > maxCrowdHit then
+        if type(pe.hitAt) == "number" and pe.hitAt >= now and pe.hitAt <= (now + 0.18) and pe.hitAt > maxCrowdHit then
             maxCrowdHit = pe.hitAt
         end
     end
     if maxCrowdHit > now then
-        holdSec = math.clamp(math.max(holdSec, (maxCrowdHit - now) + 0.085), 0.14, 0.36)
+        holdSec = math.clamp(math.max(holdSec, (maxCrowdHit - now) + 0.065), 0.135, 0.23)
     end
 
     if ParryState.Blocking and (now - ParryState.BlockStartedAt) < 0.105 then
         ParryState.BlockToken = ParryState.BlockToken + 1
         local keepTok = ParryState.BlockToken
-        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, now + holdSec + 0.03)
+        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, now + holdSec + 0.015)
         task.delay(holdSec, function()
             releaseParryBlock(keepTok)
         end)
@@ -1344,7 +1350,7 @@ local function executeParryBlock()
     local tok = ParryState.BlockToken
 
     LastParryAt = now
-    ParryState.HoldM1Until = now + holdSec + 0.04
+    ParryState.HoldM1Until = now + holdSec + 0.015
 
     if Runtime.Combat.LastChargeSent or LocalPlayer:GetAttribute("CursedCharging") == true then
         Runtime.Combat.LastChargeSent = false
@@ -1360,7 +1366,7 @@ local function executeParryBlock()
         local pressTime = os.clock()
         ParryState.Blocking = true
         ParryState.BlockStartedAt = pressTime
-        ParryState.HoldM1Until = pressTime + holdSec + 0.03
+        ParryState.HoldM1Until = pressTime + holdSec + 0.015
         LastParryAt = pressTime
         fireInput("Block", true, {})
         task.delay(holdSec, function()
@@ -1435,22 +1441,23 @@ local function isThreatToMe(attacker, myRoot, explicitVictim, origin, dir, projR
     if not eRoot then return false, nil end
     local toMe = myRoot.Position - eRoot.Position
     local dist = toMe.Magnitude
-    if dist <= 32 then
+    if dist <= 11.5 then
         return true, nil
     end
-    if dist <= 220 then
-        local toMeDir = toMe.Unit
-        local lookDot = eRoot.CFrame.LookVector:Dot(toMeDir)
-        local moveDot = eRoot.AssemblyLinearVelocity:Dot(toMeDir)
-        if lookDot >= 0.25
-            or moveDot >= 8
-            or attacker:GetAttribute("Boss") ~= nil
-            or attacker:GetAttribute("BossId") ~= nil
-            or attacker:GetAttribute("RaidFoe") ~= nil
-            or attacker:GetAttribute("RaidThief") == true
-            or tonumber(attacker:GetAttribute("KaisenAggro")) == LocalPlayer.UserId
-            or attacker:GetAttribute("Target") == LocalPlayer.Name
-        then
+    local toMeDir = dist > 0.05 and (toMe / dist) or Vector3.new(0, 0, -1)
+    local lookDot = eRoot.CFrame.LookVector:Dot(toMeDir)
+    local moveDot = eRoot.AssemblyLinearVelocity:Dot(toMeDir)
+    if dist <= 18.5 then
+        if lookDot >= 0.10 or moveDot >= 3.5 or attacker == Runtime.Combat.ActiveTarget then
+            return true, nil
+        end
+        return false, nil
+    end
+    if dist <= 45 then
+        if (attacker:GetAttribute("Boss") ~= nil or attacker:GetAttribute("BossId") ~= nil) and lookDot >= 0.65 then
+            return true, nil
+        end
+        if lookDot >= 0.55 and moveDot >= 12 then
             return true, nil
         end
     end
@@ -1560,7 +1567,7 @@ local function shouldPauseAttackForParry()
     if beh and (beh:GetBehavior("Blocking") ~= nil or beh:GetBehavior("Parry") ~= nil) then
         return true
     end
-    return getEarliestParryDelay() <= 0.36
+    return getEarliestParryDelay() <= 0.085
 end
 
 local function resolveActiveTrackTiming(attacker, fallbackDelay)
@@ -1620,10 +1627,10 @@ if VisualPacket and VisualPacket.OnClientEvent then
             end
             if Config.AutoParry and targetChar == myChar and (props.Index == "Perfect" or props.Index == "Deflect" or props.Index == "Turn") then
                 LastParryAt = 0
-                if getEarliestParryDelay() > 0.14 then
+                if getEarliestParryDelay() > 0.10 then
                     local curTok = ParryState.BlockToken
-                    ParryState.HoldM1Until = os.clock() + 0.025
-                    task.delay(0.02, function()
+                    ParryState.HoldM1Until = os.clock() + 0.01
+                    task.delay(0.01, function()
                         releaseParryBlock(curTok)
                     end)
                 end
@@ -1634,10 +1641,10 @@ if VisualPacket and VisualPacket.OnClientEvent then
         elseif CombatParryMod and visual == CombatParryMod then
             if props.Character == myChar then
                 LastParryAt = 0
-                if getEarliestParryDelay() > 0.14 then
+                if getEarliestParryDelay() > 0.10 then
                     local curTok = ParryState.BlockToken
-                    ParryState.HoldM1Until = os.clock() + 0.025
-                    task.delay(0.02, function()
+                    ParryState.HoldM1Until = os.clock() + 0.01
+                    task.delay(0.01, function()
                         releaseParryBlock(curTok)
                     end)
                 end
@@ -2340,9 +2347,17 @@ end
 local function performAttackCycle(forcedTarget)
     local char, hrp, hum = getMyChar()
     if not char or not hrp or not hum then return end
+    local now = os.clock()
     if char:GetAttribute("KnockedDown") or char:GetAttribute("Carried") then
         Runtime.Combat.ChargeUntil = 0
         releaseChargeIfActive()
+        return
+    end
+
+    if Runtime.Combat.Evading or now < (Runtime.Clash.BusyUntil or 0) or LocalPlayer:GetAttribute("InVeilChant") == true then
+        releaseChargeIfActive()
+        local cam = Workspace.CurrentCamera
+        fireInput("M1", false, cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1))
         return
     end
 
@@ -2354,7 +2369,6 @@ local function performAttackCycle(forcedTarget)
         return
     end
 
-    local now = os.clock()
     local target = forcedTarget
     if not target or isDeadModel(target) then
         target = getNearestHostile(80, false)
@@ -2408,13 +2422,7 @@ local function performAttackCycle(forcedTarget)
         end
     end
 
-    if now < (Runtime.Combat.ChargeUntil or 0) then
-        if not Runtime.Combat.LastChargeSent then
-            Runtime.Combat.LastChargeSent = true
-            fireInput("Charge", true, {})
-        end
-        return
-    elseif Runtime.Combat.LastChargeSent or LocalPlayer:GetAttribute("CursedCharging") == true then
+    if Runtime.Combat.LastChargeSent or LocalPlayer:GetAttribute("CursedCharging") == true then
         Runtime.Combat.ChargeUntil = 0
         releaseChargeIfActive()
     end
@@ -2428,7 +2436,7 @@ local function performAttackCycle(forcedTarget)
         return
     end
 
-    local safeParryGap = (not Config.AutoParry) or (getEarliestParryDelay() > 0.45)
+    local safeParryGap = (not Config.AutoParry) or (getEarliestParryDelay() > 0.26)
     if Runtime.isBlocking(target) and (now - LastCritAt >= 1.15) and safeParryGap then
         if dist <= (isRangedWeapon() and 95 or 18) then
             LastCritAt = now
@@ -2472,7 +2480,7 @@ local function performAttackCycle(forcedTarget)
     end
 
     local m1Count = Runtime.Combat.M1StreakCount or 0
-    if safeParryGap and m1Count >= 4 and freeSkill and (now - LastSkillAt >= 2.2) then
+    if safeParryGap and m1Count >= 5 and freeSkill and (now - LastSkillAt >= 2.6) then
         LastSkillAt = now
         Runtime.Combat.M1StreakCount = 0
         Runtime.Combat.SkillCooldowns[freeSkill] = now
@@ -2485,7 +2493,7 @@ local function performAttackCycle(forcedTarget)
             end
         end)
         return
-    elseif safeParryGap and m1Count >= 5 and readyCeSkill and (now - LastSkillAt >= 4.2) then
+    elseif safeParryGap and m1Count >= 6 and readyCeSkill and (now - LastSkillAt >= 4.6) then
         LastSkillAt = now
         Runtime.Combat.M1StreakCount = 0
         Runtime.Combat.SkillCooldowns[readyCeSkill] = now
@@ -2497,13 +2505,6 @@ local function performAttackCycle(forcedTarget)
                 fireInput("Ability", false, readyCeSkill)
             end
         end)
-        return
-    elseif hasCE and lowestCeCost and ce < lowestCeCost and m1Count >= 8 and (now - (Runtime.Combat.LastChargeWindowAt or 0) >= 4.0) then
-        Runtime.Combat.M1StreakCount = 0
-        Runtime.Combat.LastChargeWindowAt = now
-        Runtime.Combat.ChargeUntil = now + 0.62
-        Runtime.Combat.LastChargeSent = true
-        fireInput("Charge", true, {})
         return
     end
 
@@ -2665,7 +2666,7 @@ function ParryState.scanActiveTracks(now, hrp, myChar)
         if not model or not model.Parent or PendingParry[model] then return end
         if isOwnOrOwnSummon(myChar, model) or isDeadModel(model) or isCivilian(model) then return end
         local mRoot = getEntityRoot(model)
-        if not mRoot or (mRoot.Position - hrp.Position).Magnitude > 55 then return end
+        if not mRoot or (mRoot.Position - hrp.Position).Magnitude > 26 then return end
 
         local rem, tr, rawHit, isMulti = resolveActiveTrackTiming(model, nil)
         if not tr or not rem or rem > 0.42 then return end
@@ -2691,7 +2692,7 @@ function ParryState.scanActiveTracks(now, hrp, myChar)
         for _, m in ipairs(entities:GetChildren()) do
             if not EnemyAnimConns[m] and m ~= myChar and not isDeadModel(m) and not isCivilian(m) and not isOwnOrOwnSummon(myChar, m) then
                 local r = getEntityRoot(m)
-                if r and (r.Position - hrp.Position).Magnitude <= 45 then
+                if r and (r.Position - hrp.Position).Magnitude <= 36 then
                     attachEntityAnimator(m)
                 end
             end
@@ -2729,6 +2730,14 @@ function ParryState.step(frameDt)
         end
 
         if Config.AutoParry then
+            if now < (Runtime.Clash.BusyUntil or 0) or LocalPlayer:GetAttribute("InVeilChant") == true then
+                if ParryState.Blocking then
+                    ParryState.BlockToken = ParryState.BlockToken + 1
+                    ParryState.Blocking = false
+                    fireInput("Block", false, {})
+                end
+                return
+            end
             ParryState.scanActiveTracks(now, hrp, myChar)
             for k, entry in pairs(PendingParry) do
                 ParryState.processEntry(k, entry, now, hrp)
@@ -2742,14 +2751,110 @@ trackConn(RunService.PreSimulation:Connect(function()
     ParryState.step(nil)
 end))
 
+function Runtime.updateLowHpEvade(char, hrp, hum)
+    if not Running then
+        Runtime.Combat.Evading = false
+        Runtime.Combat.EvadeBasePos = nil
+        Runtime.Combat.ReturnCF = nil
+        return false
+    end
+    if not char or not hrp or not hum or hum.Health <= 0 or hum.MaxHealth <= 0 or char:GetAttribute("Dead") == true then
+        Runtime.Combat.Evading = false
+        Runtime.Combat.EvadeBasePos = nil
+        Runtime.Combat.ReturnCF = nil
+        return false
+    end
+    if not Config.LowHpEvade then
+        if Runtime.Combat.Evading then
+            local ret = Runtime.Combat.ReturnCF
+            Runtime.Combat.Evading = false
+            Runtime.Combat.EvadeBasePos = nil
+            Runtime.Combat.ReturnCF = nil
+            if ret and typeof(ret) == "CFrame" then
+                moveToCFrame(hrp, ret)
+            end
+        end
+        return false
+    end
+    if LocalPlayer:GetAttribute("InMenu") == true or LocalPlayer:GetAttribute("InCutscene") == true or LocalPlayer:GetAttribute("InVeilChant") == true or os.clock() < (Runtime.Clash.BusyUntil or 0) then
+        return Runtime.Combat.Evading == true
+    end
+    if char:GetAttribute("KnockedDown") or char:GetAttribute("Carried") then
+        return Runtime.Combat.Evading == true
+    end
+    if Config.AutoRaid and Runtime.isRaidFinished and Runtime.isRaidFinished() then
+        if Runtime.Combat.Evading then
+            local ret = Runtime.Combat.ReturnCF
+            Runtime.Combat.Evading = false
+            Runtime.Combat.EvadeBasePos = nil
+            Runtime.Combat.ReturnCF = nil
+            if ret and typeof(ret) == "CFrame" then
+                moveToCFrame(hrp, ret)
+            end
+        end
+        return false
+    end
+
+    local hpPct = (hum.Health / math.max(hum.MaxHealth, 1)) * 100
+    local lowPct = math.clamp(tonumber(Config.LowHpThreshold) or 35, 5, 95)
+    local resumePct = math.clamp(math.max(tonumber(Config.RecoverHpThreshold) or 85, lowPct + 5), 10, 100)
+    local height = math.clamp(tonumber(Config.LowHpHeight) or 120, 40, 300)
+
+    if Runtime.Combat.Evading then
+        if hpPct >= (resumePct - 0.1) then
+            local ret = Runtime.Combat.ReturnCF
+            Runtime.Combat.Evading = false
+            Runtime.Combat.EvadeBasePos = nil
+            Runtime.Combat.ReturnCF = nil
+            local tgt = Runtime.Combat.ActiveTarget
+            local autoCombat = Config.AutoRaid or Config.AutoBoss or Config.AutoFarmHostiles or Config.AutoJob or Config.AutoQuest
+            if autoCombat and tgt and tgt.Parent and not isDeadModel(tgt) then
+                local tRoot = getEntityRoot(tgt)
+                if tRoot then
+                    moveToCFrame(hrp, getCombatCFrame(tRoot, Config.FarmOffsetMode, Config.FarmDistance, tgt))
+                    return false
+                end
+            end
+            if ret and typeof(ret) == "CFrame" then
+                moveToCFrame(hrp, ret)
+            end
+            return false
+        end
+        local base = Runtime.Combat.EvadeBasePos or hrp.Position
+        Runtime.Combat.EvadeBasePos = base
+        local skyCF = CFrame.new(base.X, base.Y + height, base.Z)
+        moveToCFrame(hrp, skyCF)
+        return true
+    end
+
+    if hpPct <= lowPct then
+        Runtime.Combat.Evading = true
+        Runtime.Combat.ReturnCF = hrp.CFrame
+        Runtime.Combat.EvadeBasePos = hrp.Position
+        releaseChargeIfActive()
+        local cam = Workspace.CurrentCamera
+        fireInput("M1", false, cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1))
+        if ParryState.Blocking then
+            ParryState.BlockToken = ParryState.BlockToken + 1
+            ParryState.Blocking = false
+            fireInput("Block", false, {})
+        end
+        local skyCF = CFrame.new(hrp.Position.X, hrp.Position.Y + height, hrp.Position.Z)
+        moveToCFrame(hrp, skyCF)
+        return true
+    end
+    return false
+end
+
 trackConn(RunService.Heartbeat:Connect(function(dt)
     if not Running then return end
     local char, hrp, hum = getMyChar()
     if not char then return end
 
+    local evadingNow = Runtime.updateLowHpEvade(char, hrp, hum)
     ParryState.step(dt)
 
-    if Config.AutoParry and (Config.AutoRaid or Config.AutoBoss or Config.AutoFarmHostiles or Config.AutoJob or Config.AutoQuest) then
+    if not evadingNow and Config.AutoParry and os.clock() >= (Runtime.Clash.BusyUntil or 0) and LocalPlayer:GetAttribute("InVeilChant") ~= true and (Config.AutoRaid or Config.AutoBoss or Config.AutoFarmHostiles or Config.AutoJob or Config.AutoQuest) then
         local activeTgt = Runtime.Combat.ActiveTarget
         if activeTgt and os.clock() <= (Runtime.Combat.ActiveUntil or 0) and activeTgt.Parent and not isDeadModel(activeTgt) then
             if not (char:GetAttribute("KnockedDown") or char:GetAttribute("Carried")) and LocalPlayer:GetAttribute("InMenu") ~= true and LocalPlayer:GetAttribute("InCutscene") ~= true then
@@ -2795,35 +2900,235 @@ function Runtime.isClashActive()
     return Config.AutoParry or Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest
 end
 
-if Runtime.Remotes.VeilChant and Runtime.Remotes.VeilChant:IsA("RemoteEvent") then
-    trackConn(Runtime.Remotes.VeilChant.OnClientEvent:Connect(function(token, keys, window)
-        if not Running or not Runtime.isClashActive() or keys == nil or token == nil then return end
-        local w = tonumber(window) or 1.2
-        local waitSec = math.clamp(math.max(0.16, w * 0.25), 0.15, math.max(0.17, w - 0.12))
-        task.delay(waitSec, function()
-            if Running and Runtime.isClashActive() and Runtime.Remotes.VeilChant then
-                pcall(function()
-                    Runtime.Remotes.VeilChant:FireServer(token, true)
-                end)
-            end
-        end)
-    end))
-end
+do
+    local clashState = _env.ZeroSnowClashState
+    if type(clashState) ~= "table" then
+        clashState = { Active = true, Pending = {}, Sent = {}, Remotes = {} }
+        _env.ZeroSnowClashState = clashState
+    else
+        clashState.Active = true
+        table.clear(clashState.Pending)
+        table.clear(clashState.Sent)
+        if type(clashState.Remotes) ~= "table" then
+            clashState.Remotes = {}
+        end
+    end
 
-if Runtime.Remotes.ClashChant and Runtime.Remotes.ClashChant:IsA("RemoteEvent") then
-    trackConn(Runtime.Remotes.ClashChant.OnClientEvent:Connect(function(token, keys, window)
-        if not Running or not Runtime.isClashActive() or keys == nil or token == nil then return end
-        local w = tonumber(window) or 1.2
-        local code = type(keys) == "table" and table.concat(keys) or tostring(keys)
-        local waitSec = math.clamp(math.max(0.16, w * 0.25), 0.15, math.max(0.17, w - 0.12))
-        task.delay(waitSec, function()
-            if Running and Runtime.isClashActive() and Runtime.Remotes.ClashChant then
+    if not _env.ZeroSnowClashHooked and type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" then
+        local okHook = pcall(function()
+            local oldNamecall
+            oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+                local st = _env.ZeroSnowClashState
+                if st and st.Active and st.Remotes and st.Remotes[self] then
+                    local okMethod, method = pcall(getnamecallmethod)
+                    if okMethod and method == "FireServer" then
+                        local okCaller, isOwn = pcall(checkcaller)
+                        if not (okCaller and isOwn) then
+                            local a1, a2 = ...
+                            if type(a1) == "string" then
+                                if a2 == false and st.Pending[a1] then
+                                    return nil
+                                elseif a2 == true then
+                                    st.Sent[a1] = os.clock()
+                                end
+                            end
+                        end
+                    end
+                end
+                return oldNamecall(self, ...)
+            end)
+        end)
+        if okHook then
+            _env.ZeroSnowClashHooked = true
+        end
+    end
+
+    local hookedRemotes = {}
+    local vimService = safeService("VirtualInputManager")
+
+    local function extractClashKeys(keys)
+        local list = {}
+        if type(keys) == "table" then
+            for _, k in ipairs(keys) do
+                local s = string.upper(tostring(k or ""))
+                if s ~= "" then
+                    table.insert(list, s)
+                end
+            end
+        elseif type(keys) == "string" then
+            for ch in string.gmatch(keys, "%S") do
+                table.insert(list, string.upper(ch))
+            end
+        end
+        return list
+    end
+
+    local function refreshClashBusyUntil()
+        if next(Runtime.Clash.Pendings) == nil then
+            Runtime.Clash.BusyUntil = 0
+        end
+    end
+
+    local function triggerChantStep(slotIdx, keyName)
+        local touched = false
+        local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        local gui = pg and pg:FindFirstChild("CursedChant")
+        if gui and type(getconnections) == "function" then
+            local chantV2 = gui:FindFirstChild("ChantV2")
+            local holderV2 = chantV2 and chantV2:FindFirstChild("Chant")
+            if holderV2 then
+                local track = holderV2:FindFirstChild("TimeTrack")
+                if track and not track.Visible then
+                    return
+                end
+                local slotV2 = holderV2:FindFirstChild("Key" .. tostring(slotIdx) .. "Slot")
+                if slotV2 and track and track.Visible and math.abs(track.Position.X.Offset - slotV2.Position.X.Offset) > 24 then
+                    return
+                end
+                local tapBtn = slotV2 and slotV2:FindFirstChild("Tap")
+                if tapBtn and slotIdx <= 3 then
+                    local okConns, conns = pcall(getconnections, tapBtn.InputBegan)
+                    if okConns and type(conns) == "table" and #conns > 0 then
+                        for _, conn in ipairs(conns) do
+                            local fn = conn and conn.Function
+                            if type(fn) == "function" then
+                                local okCall = pcall(fn, {
+                                    UserInputType = Enum.UserInputType.Touch,
+                                    UserInputState = Enum.UserInputState.Begin,
+                                })
+                                if okCall then
+                                    touched = true
+                                end
+                            end
+                        end
+                    end
+                end
+            else
+                local holderOld = gui:FindFirstChild("Chant")
+                local tapBtn = holderOld and holderOld:FindFirstChild("Tap" .. tostring(slotIdx))
+                if tapBtn and slotIdx <= 3 then
+                    local okConns, conns = pcall(getconnections, tapBtn.InputBegan)
+                    if okConns and type(conns) == "table" and #conns > 0 then
+                        for _, conn in ipairs(conns) do
+                            local fn = conn and conn.Function
+                            if type(fn) == "function" then
+                                local okCall = pcall(fn, {
+                                    UserInputType = Enum.UserInputType.Touch,
+                                    UserInputState = Enum.UserInputState.Begin,
+                                })
+                                if okCall then
+                                    touched = true
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        if not touched and vimService and keyName and keyName ~= "" then
+            local kc = Enum.KeyCode[keyName]
+            if kc then
                 pcall(function()
-                    Runtime.Remotes.ClashChant:FireServer(token, true, code)
+                    vimService:SendKeyEvent(true, kc, false, game)
+                end)
+                task.delay(0.024, function()
+                    pcall(function()
+                        vimService:SendKeyEvent(false, kc, false, game)
+                    end)
                 end)
             end
-        end)
-    end))
+        end
+    end
+
+    local function bindChantRemote(remote, isClash)
+        if not remote or not remote:IsA("RemoteEvent") or hookedRemotes[remote] then
+            return
+        end
+        hookedRemotes[remote] = true
+        clashState.Remotes[remote] = true
+        trackConn(remote.OnClientEvent:Connect(function(token, keys, window)
+            if not Running or not Runtime.isClashActive() or type(token) ~= "string" then
+                return
+            end
+            if keys == nil then
+                clashState.Pending[token] = nil
+                Runtime.Clash.Pendings[token] = nil
+                refreshClashBusyUntil()
+                return
+            end
+
+            local keyList = extractClashKeys(keys)
+            local keyCount = #keyList
+            if keyCount == 0 then
+                return
+            end
+
+            local w = tonumber(window) or (isClash and 0.8 or 0.9)
+            local perKey = math.clamp(math.max(0.15, w * 0.21), 0.145, math.min(0.22, math.max(0.16, w * 0.42)))
+            local totalKeyTime = keyCount * perKey
+
+            Runtime.Clash.Seq = (Runtime.Clash.Seq or 0) + 1
+            local seq = Runtime.Clash.Seq
+            clashState.Pending[token] = seq
+            clashState.Sent[token] = nil
+            Runtime.Clash.Pendings[token] = seq
+            Runtime.Clash.BusyUntil = math.max(Runtime.Clash.BusyUntil or 0, os.clock() + totalKeyTime + 0.18)
+
+            releaseChargeIfActive()
+            if ParryState.Blocking then
+                ParryState.BlockToken = ParryState.BlockToken + 1
+                ParryState.Blocking = false
+                fireInput("Block", false, {})
+            end
+
+            for idx, keyName in ipairs(keyList) do
+                task.delay(idx * perKey, function()
+                    if not Running or not Runtime.isClashActive() or clashState.Pending[token] ~= seq or clashState.Sent[token] then
+                        return
+                    end
+                    triggerChantStep(idx, keyName)
+                end)
+            end
+
+            local code = table.concat(keyList)
+            task.delay(totalKeyTime + 0.035, function()
+                if Running and Runtime.isClashActive() and clashState.Pending[token] == seq and not clashState.Sent[token] then
+                    clashState.Sent[token] = os.clock()
+                    pcall(function()
+                        if isClash then
+                            remote:FireServer(token, true, code)
+                        else
+                            remote:FireServer(token, true)
+                        end
+                    end)
+                end
+                task.delay(0.15, function()
+                    if clashState.Pending[token] == seq then
+                        clashState.Pending[token] = nil
+                    end
+                    if Runtime.Clash.Pendings[token] == seq then
+                        Runtime.Clash.Pendings[token] = nil
+                        refreshClashBusyUntil()
+                    end
+                end)
+            end)
+        end))
+    end
+
+    bindChantRemote(Runtime.Remotes.VeilChant, false)
+    bindChantRemote(Runtime.Remotes.ClashChant, true)
+    if RemotesFolder then
+        trackConn(RemotesFolder.ChildAdded:Connect(function(child)
+            if not Running then return end
+            if child.Name == "VeilChant" and child:IsA("RemoteEvent") then
+                Runtime.Remotes.VeilChant = child
+                bindChantRemote(child, false)
+            elseif child.Name == "ClashChant" and child:IsA("RemoteEvent") then
+                Runtime.Remotes.ClashChant = child
+                bindChantRemote(child, true)
+            end
+        end))
+    end
 end
 
 function Runtime.setNoFog(enable)
@@ -3771,13 +4076,37 @@ Runtime.Raid.Zones = {
     ["Cursed Warehouse"] = { Key = "vault", Pos = Vector3.new(-1719, 71.95, 607) },
 }
 
+function Runtime.isRaidFinished()
+    if Runtime.Raid.EndedAt then
+        return true
+    end
+    local raidLive = ReplicatedStorage:FindFirstChild("RaidLive")
+    if raidLive then
+        local st = raidLive:GetAttribute("State")
+        if st == "won" or st == "lost" or st == "closing" then
+            return true
+        end
+    end
+    local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    local hud = pg and pg:FindFirstChild("RaidHUD")
+    if hud and hud.Enabled ~= false then
+        if hud:FindFirstChild("Result", true) or hud:FindFirstChild("ResultStrip", true) then
+            return true
+        end
+    end
+    return false
+end
+
 if Runtime.Remotes.Raids and Runtime.Remotes.Raids:IsA("RemoteEvent") then
     trackConn(Runtime.Remotes.Raids.OnClientEvent:Connect(function(kind, data)
         if not Running then return end
         if kind == "Lobby" and type(data) == "table" then
             Runtime.Raid.Lobby = data
-        elseif kind == "Result" or kind == "End" or kind == "Clear" or kind == "Cleared" then
-            Runtime.Raid.EndedAt = os.clock()
+            Runtime.Raid.EndedAt = nil
+        elseif kind == "Result" or kind == "Failed" or kind == "End" then
+            Runtime.Raid.EndedAt = Runtime.Raid.EndedAt or os.clock()
+        elseif kind == "Wave" or kind == "Intro" then
+            Runtime.Raid.EndedAt = nil
         end
     end))
 end
@@ -3798,12 +4127,32 @@ function Runtime.forceLeaveRaid()
 end
 
 function Runtime.stepRaid(char, hrp)
+    if os.clock() < (Runtime.Clash.BusyUntil or 0) or LocalPlayer:GetAttribute("InVeilChant") == true then
+        return true
+    end
     local inRaid = LocalPlayer:GetAttribute("InRaid") ~= nil
         or ReplicatedStorage:FindFirstChild("RaidLive") ~= nil
         or Workspace:FindFirstChild("RaidArena") ~= nil
     local now = os.clock()
 
     if inRaid then
+        local finished = Runtime.isRaidFinished()
+        if finished then
+            Runtime.Combat.ActiveTarget = nil
+            local finAt = Runtime.Raid.EndedAt or now
+            Runtime.Raid.EndedAt = finAt
+            if Config.AutoCollectLoot and ((not Config.AutoLeaveRaid) or (now - finAt) < 2.2) then
+                if Runtime.collectLoot(char, hrp) then return true end
+            end
+            if Config.AutoLeaveRaid and Runtime.Remotes.Raids and (now - finAt) >= 0.35 and (now - (Runtime.Raid.LastLeaveAt or 0) >= 0.9) then
+                Runtime.Raid.LastLeaveAt = now
+                pcall(function()
+                    Runtime.Remotes.Raids:FireServer("Leave")
+                end)
+            end
+            return true
+        end
+
         local enemy = getNearestHostile(math.huge, false, nil)
         if enemy then
             Runtime.Raid.EndedAt = nil
@@ -3839,6 +4188,9 @@ function Runtime.stepRaid(char, hrp)
         end
         return true
     end
+
+    Runtime.Raid.EndedAt = nil
+    Runtime.Raid.LastLeaveAt = 0
 
     local zoneInfo = Runtime.Raid.Zones[Config.SelectedRaid] or Runtime.Raid.Zones["Ton Room"]
     local zonePos = zoneInfo.Pos
@@ -4186,8 +4538,27 @@ end
 trackThread(task.spawn(function()
     while Running do
         local char, hrp = getMyChar()
-        if char and (Config.AutoRaid or Config.AutoBoss or Config.AutoJob or Config.AutoQuest or Config.AutoFarmHostiles) then
-            if LocalPlayer:GetAttribute("InMenu") ~= true and LocalPlayer:GetAttribute("InCutscene") ~= true then
+        if char and Config.AutoLeaveRaid and not Config.AutoRaid then
+            local inR = LocalPlayer:GetAttribute("InRaid") ~= nil
+                or ReplicatedStorage:FindFirstChild("RaidLive") ~= nil
+                or Workspace:FindFirstChild("RaidArena") ~= nil
+            if inR and Runtime.isRaidFinished() then
+                local nowR = os.clock()
+                local finAt = Runtime.Raid.EndedAt or nowR
+                Runtime.Raid.EndedAt = finAt
+                if (nowR - finAt) >= (Config.AutoCollectLoot and 1.2 or 0.35) and Runtime.Remotes.Raids and (nowR - (Runtime.Raid.LastLeaveAt or 0) >= 0.9) then
+                    Runtime.Raid.LastLeaveAt = nowR
+                    pcall(function()
+                        Runtime.Remotes.Raids:FireServer("Leave")
+                    end)
+                end
+            elseif not inR then
+                Runtime.Raid.EndedAt = nil
+                Runtime.Raid.LastLeaveAt = 0
+            end
+        end
+        if char and not Runtime.Combat.Evading and (Config.AutoRaid or Config.AutoBoss or Config.AutoJob or Config.AutoQuest or Config.AutoFarmHostiles) then
+            if os.clock() >= (Runtime.Clash.BusyUntil or 0) and LocalPlayer:GetAttribute("InVeilChant") ~= true and LocalPlayer:GetAttribute("InMenu") ~= true and LocalPlayer:GetAttribute("InCutscene") ~= true then
                 local handled = false
 
                 if Config.AutoRaid then
@@ -4831,6 +5202,14 @@ Runtime.UI.RaidSec:Toggle({
         Runtime.saveConfig()
     end,
 })
+Runtime.UI.RaidSec:Toggle({
+    Title = "Auto Leave",
+    Value = Config.AutoLeaveRaid,
+    Callback = function(v)
+        Config.AutoLeaveRaid = v
+        Runtime.saveConfig()
+    end,
+})
 Runtime.UI.RaidSec:Button({
     Title = "Force Leave Raid",
     Icon = "log-out",
@@ -4882,6 +5261,55 @@ Runtime.UI.ParrySec:Toggle({
     Callback = function(v)
         Config.AutoParry = v
         syncAllAnimHooks()
+        Runtime.saveConfig()
+    end,
+})
+
+Runtime.UI.CombatTab:Divider()
+
+Runtime.UI.EvadeSec = Runtime.UI.CombatTab:Section({ Title = "Low HP Evade", Opened = true })
+Runtime.UI.EvadeSec:Toggle({
+    Title = "Low HP Evade",
+    Value = Config.LowHpEvade,
+    Callback = function(v)
+        Config.LowHpEvade = v
+        if not v and Runtime.Combat.Evading then
+            local char, hrp = getMyChar()
+            local ret = Runtime.Combat.ReturnCF
+            Runtime.Combat.Evading = false
+            Runtime.Combat.EvadeBasePos = nil
+            Runtime.Combat.ReturnCF = nil
+            if char and hrp and typeof(ret) == "CFrame" then
+                moveToCFrame(hrp, ret)
+            end
+        end
+        Runtime.saveConfig()
+    end,
+})
+Runtime.UI.EvadeSec:Slider({
+    Title = "Evade Below HP (%)",
+    Step = 5,
+    Value = { Min = 5, Max = 95, Default = Config.LowHpThreshold },
+    Callback = function(v)
+        Config.LowHpThreshold = math.clamp(tonumber(v) or 35, 5, 95)
+        Runtime.saveConfig()
+    end,
+})
+Runtime.UI.EvadeSec:Slider({
+    Title = "Resume At HP (%)",
+    Step = 5,
+    Value = { Min = 10, Max = 100, Default = Config.RecoverHpThreshold },
+    Callback = function(v)
+        Config.RecoverHpThreshold = math.clamp(tonumber(v) or 85, 10, 100)
+        Runtime.saveConfig()
+    end,
+})
+Runtime.UI.EvadeSec:Slider({
+    Title = "Evade Height",
+    Step = 10,
+    Value = { Min = 40, Max = 300, Default = Config.LowHpHeight },
+    Callback = function(v)
+        Config.LowHpHeight = math.clamp(tonumber(v) or 120, 40, 300)
         Runtime.saveConfig()
     end,
 })
@@ -5165,6 +5593,13 @@ UnloadFn = function()
 
     clearWatcherConns()
     resetParryState()
+    if type(_env.ZeroSnowClashState) == "table" then
+        _env.ZeroSnowClashState.Active = false
+        table.clear(_env.ZeroSnowClashState.Pending)
+        table.clear(_env.ZeroSnowClashState.Sent)
+    end
+    Runtime.Clash.BusyUntil = 0
+    table.clear(Runtime.Clash.Pendings)
     for m in pairs(EnemyAnimConns) do
         cleanupAnimHook(m)
     end
