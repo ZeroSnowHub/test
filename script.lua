@@ -1,4 +1,4 @@
---v3
+-- v4
 local _env = (type(getgenv) == "function" and getgenv()) or _G
 if _env.ZeroSnowUnload then
     pcall(_env.ZeroSnowUnload)
@@ -295,6 +295,7 @@ local Runtime = {
         PickupEvent = RemotesFolder and RemotesFolder:FindFirstChild("PickupEvent"),
         CarryBox = RemotesFolder and RemotesFolder:FindFirstChild("CarryBox"),
         CaseUI = RemotesFolder and RemotesFolder:FindFirstChild("CaseUI"),
+        Belongings = RemotesFolder and RemotesFolder:FindFirstChild("Belongings"),
     },
     BlockAnimIds = {},
     GuardActiveUntil = setmetatable({}, { __mode = "k" }),
@@ -303,7 +304,7 @@ local Runtime = {
     Clash = { BusyUntil = 0, Seq = 0, Pendings = {}, Sent = {} },
     Settings = { Ready = false, SavePending = false, File = "ZeroSnow/settings.json", FallbackFile = "zerosnow_settings.json" },
     Farm = { Options = { "All Hostiles", "All Curses", "Curse Users & NPCs", "Bosses" }, LastOptSig = "" },
-    Loot = { Items = {}, Options = {} },
+    Loot = { Items = {}, Options = {}, AutoBelongUntil = 0 },
     Raid = { Lobby = nil, EndedAt = nil, LastActionAt = 0, LastLeaveAt = 0, PatIdx = 1 },
     Boss = { LastPromptAt = 0, StatusText = "" },
     Contract = { State = "off", Target = nil, UserId = nil, Pos = nil, LastActionAt = 0 },
@@ -3473,17 +3474,32 @@ end
 
 function Runtime.normalizeLootName(raw)
     local s = tostring(raw or ""):gsub("[%[%]]", ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if s == "" then return "Dropped Item" end
+    if s == "" then return "" end
     local low = string.lower(s)
-    if string.find(low, "mushroom", 1, true) then return "Wild Mushroom"
-    elseif string.find(low, "herb", 1, true) or string.find(low, "weed", 1, true) then return "Herbs"
-    elseif string.find(low, "ore", 1, true) or string.find(low, "mine", 1, true) then return "Iron Ore"
-    elseif string.find(low, "boulder", 1, true) or string.find(low, "stone", 1, true) or string.find(low, "rock", 1, true) then return "Stone"
-    elseif string.find(low, "bamboo", 1, true) then return "Bamboo"
-    elseif string.find(low, "tree", 1, true) or string.find(low, "wood", 1, true) or string.find(low, "log", 1, true) then return "Wood"
-    elseif string.find(low, "ice", 1, true) or string.find(low, "crystal", 1, true) then return "Ice Shard"
-    elseif string.find(low, "lootbag", 1, true) or string.find(low, "loot bag", 1, true) then return "Loot Bag"
-    elseif string.find(low, "raidchest", 1, true) or string.find(low, "cache", 1, true) then return "Raid Cache"
+    if string.find(low, "wild_mushroom", 1, true) or string.find(low, "mushroom", 1, true) then
+        return "Wild Mushroom"
+    elseif string.find(low, "herb", 1, true) or string.find(low, "weed", 1, true) then
+        return "Herbs"
+    elseif string.find(low, "iron_ore", 1, true) or string.find(low, "iron ore", 1, true) or string.find(low, "orepile", 1, true) or string.find(low, "%f[%a]ore%f[%A]") then
+        return "Iron Ore"
+    elseif string.find(low, "boulder", 1, true) or string.find(low, "%f[%a]stone%f[%A]") then
+        return "Stone"
+    elseif string.find(low, "bamboo", 1, true) then
+        return "Bamboo"
+    elseif string.find(low, "%f[%a]wood%f[%A]") or string.find(low, "%f[%a]log%f[%A]") or string.find(low, "%f[%a]tree%f[%A]") then
+        return "Wood"
+    elseif string.find(low, "ice_shard", 1, true) or string.find(low, "ice shard", 1, true) or string.find(low, "lakeice", 1, true) or string.find(low, "river ice", 1, true) or string.find(low, "%f[%a]ice%f[%A]") then
+        return "Ice Shard"
+    elseif string.find(low, "lootbag", 1, true) or string.find(low, "loot bag", 1, true) then
+        return "Loot Bag"
+    elseif string.find(low, "belongings", 1, true) then
+        return "Belongings"
+    elseif string.find(low, "cursedorb", 1, true) or string.find(low, "cursed orb", 1, true) or string.find(low, "absorb", 1, true) then
+        return "Cursed Orb"
+    elseif string.find(low, "dropped yen", 1, true) or string.find(low, "%f[%a]yen%f[%A]") then
+        return "Dropped Yen"
+    elseif string.find(low, "severedhead", 1, true) or string.find(low, "severed head", 1, true) or string.find(low, "%f[%a]head%f[%A]") then
+        return "Severed Head"
     end
     return Runtime.toTitleCase(s)
 end
@@ -3500,9 +3516,10 @@ function Runtime.scanPlaceLootables()
 
     local function pushEntry(label, obj, pr, root, pos)
         if not root or (obj and seenObj[obj]) then return end
+        local clean = Runtime.normalizeLootName(label)
+        if clean == "" then return end
         if obj then seenObj[obj] = true end
         if pr then seenObj[pr] = true end
-        local clean = Runtime.normalizeLootName(label)
         seenNames[clean] = true
         table.insert(found, {
             Label = clean,
@@ -3513,34 +3530,75 @@ function Runtime.scanPlaceLootables()
         })
     end
 
+    local function isPromptOwnedOrFree(pr, ownerAttrName)
+        if not pr then return true end
+        local ov = pr:GetAttribute(ownerAttrName or "Owner")
+        if ov == nil then return true end
+        return ov == LocalPlayer.UserId or ov == missionOwner
+    end
+
     for _, bag in ipairs(CollectionService:GetTagged("LootBag")) do
         local owner = bag:GetAttribute("For")
-        if (owner == nil or owner == missionOwner or owner == LocalPlayer.UserId) and not bag:GetAttribute("Looted") then
+        if bag:IsDescendantOf(Workspace)
+            and (owner == nil or owner == missionOwner or owner == LocalPlayer.UserId)
+            and not bag:GetAttribute("Looted")
+        then
             local pr = bag:FindFirstChildWhichIsA("ProximityPrompt", true)
             local root = getEntityRoot(bag)
-            if root then
+            if root and (not pr or pr.Enabled) then
                 pushEntry("Loot Bag", bag, pr, root)
             end
         end
     end
 
     for _, drop in ipairs(CollectionService:GetTagged("Dropped")) do
-        local pr = drop:FindFirstChildWhichIsA("ProximityPrompt", true)
-        local root = getEntityRoot(drop)
-        if root then
-            local nm = drop:GetAttribute("Belongings") or drop:GetAttribute("ItemName") or drop:GetAttribute("SenseName") or drop:GetAttribute("Name") or drop.Name
-            if nm == "" or nm == "Model" or nm == "Part" then nm = (pr and pr.ObjectText ~= "" and pr.ObjectText) or (pr and pr.ActionText ~= "" and pr.ActionText) or "Dropped Item" end
-            pushEntry(nm, drop, pr, root)
+        if drop:IsDescendantOf(Workspace) and not drop:GetAttribute("Taken") and not drop:GetAttribute("Gone") then
+            local pr = drop:FindFirstChildWhichIsA("ProximityPrompt", true)
+            local root = getEntityRoot(drop)
+            if root and (not pr or pr.Enabled) then
+                local dropKind = drop:GetAttribute("Dropped")
+                local belongs = drop:GetAttribute("Belongings")
+                if type(belongs) == "string" and belongs ~= "" then
+                    pushEntry("Belongings", drop, pr, root)
+                elseif dropKind == "Yen" then
+                    pushEntry("Dropped Yen", drop, pr, root)
+                elseif dropKind == "Head" then
+                    pushEntry("Severed Head", drop, pr, root)
+                else
+                    local nm = drop:GetAttribute("ItemName") or drop:GetAttribute("SenseName") or ""
+                    if nm == "" and pr then
+                        nm = (pr.ObjectText ~= "" and pr.ObjectText) or pr.ActionText or ""
+                    end
+                    if nm ~= "" then
+                        pushEntry(nm, drop, pr, root)
+                    end
+                end
+            end
         end
     end
 
-    for _, obj in ipairs(CollectionService:GetTagged("CursedObject")) do
-        if obj:IsDescendantOf(Workspace) then
-            local pr = obj:FindFirstChildWhichIsA("ProximityPrompt", true)
-            local root = getEntityRoot(obj)
-            if root then
-                local nm = obj:GetAttribute("SenseName") or obj:GetAttribute("ItemName") or obj.Name
-                pushEntry(nm, obj, pr, root)
+    local severedFolder = Workspace:FindFirstChild("SeveredHeads")
+    if severedFolder then
+        for _, sh in ipairs(severedFolder:GetChildren()) do
+            if not seenObj[sh] and not sh:GetAttribute("Taken") then
+                local owner = sh:GetAttribute("Owner")
+                if owner == nil or owner == LocalPlayer.UserId then
+                    local pr = sh:FindFirstChildWhichIsA("ProximityPrompt", true)
+                    local root = getEntityRoot(sh)
+                    if root and (not pr or (pr.Enabled and isPromptOwnedOrFree(pr, "Owner"))) then
+                        pushEntry("Severed Head", sh, pr, root)
+                    end
+                end
+            end
+        end
+    end
+
+    for _, shCopy in ipairs(CollectionService:GetTagged("SeveredHeadCopy")) do
+        if shCopy:IsDescendantOf(Workspace) and not seenObj[shCopy] and not shCopy:GetAttribute("Taken") then
+            local pr = shCopy:FindFirstChildWhichIsA("ProximityPrompt", true)
+            local root = getEntityRoot(shCopy)
+            if root and pr and pr.Enabled and isPromptOwnedOrFree(pr, "Owner") then
+                pushEntry("Severed Head", shCopy, pr, root)
             end
         end
     end
@@ -3550,17 +3608,35 @@ function Runtime.scanPlaceLootables()
         if orb:IsDescendantOf(Workspace) and (owner == nil or owner == LocalPlayer.UserId) then
             local pr = orb:FindFirstChildWhichIsA("ProximityPrompt", true)
             local root = orb:IsA("BasePart") and orb or getEntityRoot(orb)
-            if root then
+            if root and (not pr or pr.Enabled) then
                 pushEntry("Cursed Orb", orb, pr, root)
             end
         end
     end
 
-    for _, rc in ipairs(CollectionService:GetTagged("RaidChest")) do
-        local pr = rc:FindFirstChildWhichIsA("ProximityPrompt", true)
-        local root = getEntityRoot(rc)
-        if root and pr and pr.Enabled then
-            pushEntry("Raid Cache", rc, pr, root)
+    for _, obj in ipairs(CollectionService:GetTagged("CursedObject")) do
+        if obj:IsDescendantOf(Workspace) and obj:GetAttribute("CursedKind") ~= "vault" then
+            local pr = obj:FindFirstChildWhichIsA("ProximityPrompt", true)
+            local root = getEntityRoot(obj)
+            if root and pr and pr.Enabled then
+                local nm = obj:GetAttribute("ItemName") or obj:GetAttribute("SenseName") or obj.Name
+                pushEntry(nm, obj, pr, root)
+            end
+        end
+    end
+
+    for _, tp in ipairs(CollectionService:GetTagged("TreePrompt")) do
+        if tp:IsA("ProximityPrompt") and tp.Enabled and tp:IsDescendantOf(Workspace) and not seenObj[tp] then
+            local modelAncestor = tp:FindFirstAncestorWhichIsA("Model")
+            if not (modelAncestor and modelAncestor:GetAttribute("TreeFelled")) then
+                local anchor = tp.Parent
+                local root = anchor and (anchor:IsA("Attachment") and (anchor:FindFirstAncestorWhichIsA("BasePart") or anchor.Parent) or (anchor:IsA("BasePart") and anchor or getEntityRoot(anchor)))
+                local pos = anchor and (anchor:IsA("Attachment") and anchor.WorldPosition or (root and root.Position))
+                if root and pos then
+                    local nm = (modelAncestor and string.find(string.lower(modelAncestor.Name), "bamboo", 1, true)) and "Bamboo" or "Wood"
+                    pushEntry(nm, modelAncestor or root, tp, root, pos)
+                end
+            end
         end
     end
 
@@ -3569,57 +3645,142 @@ function Runtime.scanPlaceLootables()
             local pName = pr.Name
             local pParentName = pr.Parent and pr.Parent.Name or ""
             local actLow = string.lower(pr.ActionText or "")
-            local isGatherOrLoot = (pName == "Gather" or pParentName == "GatherPoint" or pr:GetAttribute("LootPrompt") == true or pr:GetAttribute("TreePrompt") == true or pr:GetAttribute("MinePrompt") == true)
-            local isPickupVerb = string.find(actLow, "pick", 1, true) ~= nil
-                or string.find(actLow, "mine", 1, true) ~= nil
-                or string.find(actLow, "gather", 1, true) ~= nil
-                or string.find(actLow, "cut", 1, true) ~= nil
-                or string.find(actLow, "break", 1, true) ~= nil
-                or string.find(actLow, "collect", 1, true) ~= nil
-                or string.find(actLow, "harvest", 1, true) ~= nil
-            local isExcluded = string.find(pName, "Kaisen", 1, true) ~= nil
+            local objLow = string.lower(pr.ObjectText or "")
+            local isUiOrNpc = pr:GetAttribute("BankPrompt") == true
+                or pr:GetAttribute("PlaceTalk") == true
+                or pr:GetAttribute("BountyPrompt") == true
+                or pr:GetAttribute("ShrinePrompt") == true
+                or pr:GetAttribute("FoodPrompt") == true
+                or pr:GetAttribute("FoodSeatPrompt") == true
+                or pr:GetAttribute("WeaponShopPrompt") == true
+                or pr:GetAttribute("TailorPrompt") == true
+                or pr:GetAttribute("StoryPrompt") == true
+                or pr:GetAttribute("Kaisen") ~= nil
+                or pr:GetAttribute("KaisenPrompt") == true
+                or pr:GetAttribute("KaisenLoot") ~= nil
+                or pr:GetAttribute("LibraryPrompt") == true
+                or pr:GetAttribute("BathPrompt") ~= nil
+                or pr:GetAttribute("MissionPrompt") == true
+                or pr:GetAttribute("VengefulPrompt") == true
+                or pr.Name == "CurseFeastAbsorb"
+                or string.find(pName, "Kaisen", 1, true) ~= nil
+                or string.find(pParentName, "Kaisen", 1, true) ~= nil
+                or string.find(pName, "Bank", 1, true) ~= nil
+                or string.find(pName, "Shrine", 1, true) ~= nil
+                or string.find(pName, "Bounty", 1, true) ~= nil
+                or string.find(pName, "Talk", 1, true) ~= nil
+                or string.find(pName, "Seat", 1, true) ~= nil
+                or string.find(pName, "Shop", 1, true) ~= nil
+                or string.find(pName, "Tailor", 1, true) ~= nil
+                or string.find(pName, "StationShed", 1, true) ~= nil
+                or string.find(pName, "Bath", 1, true) ~= nil
                 or string.find(actLow, "talk", 1, true) ~= nil
+                or string.find(actLow, "greet", 1, true) ~= nil
                 or string.find(actLow, "kneel", 1, true) ~= nil
                 or string.find(actLow, "sit", 1, true) ~= nil
                 or string.find(actLow, "soak", 1, true) ~= nil
                 or string.find(actLow, "shop", 1, true) ~= nil
                 or string.find(actLow, "bank", 1, true) ~= nil
-            if (isGatherOrLoot or isPickupVerb) and not isExcluded then
-                local anchor = pr.Parent
-                local root = nil
-                local pos = nil
-                if anchor and anchor:IsA("Attachment") then
-                    pos = anchor.WorldPosition
-                    root = anchor:FindFirstAncestorWhichIsA("BasePart") or anchor.Parent
-                elseif anchor and anchor:IsA("BasePart") then
-                    root = anchor
-                    pos = anchor.Position
-                else
-                    root = getEntityRoot(anchor)
-                    pos = root and root.Position
-                end
-                if root and pos then
+                or string.find(actLow, "bount", 1, true) ~= nil
+                or string.find(actLow, "go back", 1, true) ~= nil
+                or string.find(actLow, "enter", 1, true) ~= nil
+                or string.find(actLow, "leave", 1, true) ~= nil
+                or string.find(actLow, "grip", 1, true) ~= nil
+                or string.find(actLow, "carry", 1, true) ~= nil
+                or string.find(actLow, "challenge", 1, true) ~= nil
+                or (actLow == "open" and objLow == "storage")
+            if not isUiOrNpc then
+                local isGatherOrLoot = (pName == "Gather"
+                    or pParentName == "GatherPoint"
+                    or pr:GetAttribute("LootPrompt") == true
+                    or pr:GetAttribute("TreePrompt") == true
+                    or pr:GetAttribute("MinePrompt") == true
+                    or pr:GetAttribute("OrePrompt") == true
+                    or pr:GetAttribute("IcePrompt") == true
+                    or pr:GetAttribute("StonePrompt") == true
+                    or pr:GetAttribute("BambooPrompt") == true
+                    or pr:GetAttribute("CursedOrbPrompt") == true
+                    or pr:GetAttribute("SeveredHead") ~= nil
+                    or pr:GetAttribute("Belongings") ~= nil)
+                local isPickupVerb = string.find(actLow, "pick", 1, true) ~= nil
+                    or string.find(actLow, "mine", 1, true) ~= nil
+                    or string.find(actLow, "gather", 1, true) ~= nil
+                    or string.find(actLow, "cut", 1, true) ~= nil
+                    or string.find(actLow, "chop", 1, true) ~= nil
+                    or string.find(actLow, "break", 1, true) ~= nil
+                    or string.find(actLow, "chip", 1, true) ~= nil
+                    or string.find(actLow, "collect", 1, true) ~= nil
+                    or string.find(actLow, "harvest", 1, true) ~= nil
+                if isGatherOrLoot or isPickupVerb then
                     local modelAncestor = pr:FindFirstAncestorWhichIsA("Model")
-                    local lbl = (pr.ObjectText ~= "" and pr.ObjectText)
-                        or (pr.ActionText ~= "" and pr.ActionText)
-                        or (modelAncestor and modelAncestor.Name ~= "Map" and modelAncestor.Name)
-                        or pParentName
-                    pushEntry(lbl, modelAncestor or root, pr, root, pos)
+                    if not (modelAncestor and (modelAncestor:GetAttribute("TreeFelled") or modelAncestor:GetAttribute("Curse") == true or modelAncestor:GetAttribute("CursedKind") == "vault")) then
+                        local orbOwner = pr:GetAttribute("OrbFor")
+                        local headOwner = pr:GetAttribute("SeveredHead") ~= nil and pr:GetAttribute("Owner") or nil
+                        if (orbOwner == nil or orbOwner == LocalPlayer.UserId) and (headOwner == nil or headOwner == LocalPlayer.UserId) then
+                            local anchor = pr.Parent
+                            local root = nil
+                            local pos = nil
+                            if anchor and anchor:IsA("Attachment") then
+                                pos = anchor.WorldPosition
+                                root = anchor:FindFirstAncestorWhichIsA("BasePart") or anchor.Parent
+                            elseif anchor and anchor:IsA("BasePart") then
+                                root = anchor
+                                pos = anchor.Position
+                            else
+                                root = getEntityRoot(anchor)
+                                pos = root and root.Position
+                            end
+                            if root and pos then
+                                local lbl = ""
+                                if pr:GetAttribute("CursedOrbPrompt") == true then
+                                    lbl = "Cursed Orb"
+                                elseif pr:GetAttribute("SeveredHead") ~= nil then
+                                    lbl = "Severed Head"
+                                elseif pr:GetAttribute("Belongings") ~= nil then
+                                    lbl = "Belongings"
+                                elseif pr:GetAttribute("TreePrompt") == true then
+                                    lbl = (modelAncestor and string.find(string.lower(modelAncestor.Name), "bamboo", 1, true)) and "Bamboo" or "Wood"
+                                else
+                                    lbl = (pr.ObjectText ~= "" and pr.ObjectText)
+                                        or (pr.ActionText ~= "" and pr.ActionText)
+                                        or (modelAncestor and modelAncestor.Name ~= "Map" and modelAncestor.Name)
+                                        or pParentName
+                                end
+                                pushEntry(lbl, modelAncestor or root, pr, root, pos)
+                            end
+                        end
+                    end
                 end
             end
         end
     end
 
-    for _, folderName in ipairs({ "Dropped", "CursedOrbs", "Drops", "Loot" }) do
+    for _, folderName in ipairs({ "Dropped", "CursedOrbs", "SeveredHeads" }) do
         local f = Workspace:FindFirstChild(folderName)
         if f then
             for _, item in ipairs(f:GetChildren()) do
-                if not seenObj[item] then
-                    local pr = item:FindFirstChildWhichIsA("ProximityPrompt", true)
-                    local root = getEntityRoot(item)
-                    if root then
-                        local lbl = item:GetAttribute("Belongings") or item:GetAttribute("ItemName") or item:GetAttribute("SenseName") or item.Name
-                        pushEntry(lbl, item, pr, root)
+                if not seenObj[item] and not item:GetAttribute("Taken") and not item:GetAttribute("Gone") and not item:GetAttribute("Looted") then
+                    local owner = item:GetAttribute("Owner") or item:GetAttribute("OrbFor") or item:GetAttribute("For")
+                    if owner == nil or owner == LocalPlayer.UserId or owner == missionOwner then
+                        local pr = item:FindFirstChildWhichIsA("ProximityPrompt", true)
+                        local root = item:IsA("BasePart") and item or getEntityRoot(item)
+                        if root and (not pr or pr.Enabled) then
+                            local lbl = ""
+                            if item:GetAttribute("Belongings") then
+                                lbl = "Belongings"
+                            elseif item:GetAttribute("Dropped") == "Yen" then
+                                lbl = "Dropped Yen"
+                            elseif item:GetAttribute("Dropped") == "Head" or folderName == "SeveredHeads" then
+                                lbl = "Severed Head"
+                            elseif folderName == "CursedOrbs" then
+                                lbl = "Cursed Orb"
+                            elseif pr then
+                                lbl = item:GetAttribute("ItemName") or (pr.ObjectText ~= "" and pr.ObjectText) or pr.ActionText or item.Name
+                            end
+                            if lbl ~= "" then
+                                pushEntry(lbl, item, pr, root)
+                            end
+                        end
                     end
                 end
             end
@@ -3644,31 +3805,20 @@ function Runtime.buildLootCatalog()
     end
 
     for _, baseName in ipairs({
-        "Loot Bag", "Cursed Orb", "Raid Cache", "Wild Mushroom", "Herbs", "Iron Ore", "Stone", "Bamboo", "Wood", "Ice Shard",
-        "Arrows", "Binding Cord", "Bound Crow Feather", "Courage Ember", "Curse Fang", "Curse Fragment", "Curse Hide",
-        "Cursed Ichor", "Cursed Ring", "Cursed Steel", "Cursed Tool Shard", "Death Painting's Blood", "Disaster Seed",
-        "Frozen Frame", "Kukuru Steel", "Mammoth Plate", "Pit Bone", "Refined Fragment", "Residue Sample", "Rika's Ribbon",
-        "Sealed Cursed Object", "Sealing Talisman", "Special Grade Core", "Special Grade Fragment", "Spirit Core",
-        "Sukuna's Finger", "Toji's Whetstone", "Volcano Heart", "Brother's Charm", "Ember Charm", "Frame Charm",
-        "Ring Charm", "Seed Charm", "Shell Charm", "Volcano Charm", "Whetstone Charm",
-        "Clan Signet", "Cracked Phone", "Gold Chain", "Gold Ring", "Jade Hairpin", "Old Coin", "Old Film Camera",
-        "Omamori", "Pearl Necklace", "Pocket Watch", "Silver Necklace", "Wristwatch",
-        "Severed Head", "Severed Head (Grade 4)", "Severed Head (Grade 3)", "Severed Head (Grade 2)",
-        "Severed Head (Semi-Grade 1)", "Severed Head (Grade 1)", "Severed Head (Special Grade)",
+        "Bamboo",
+        "Belongings",
+        "Cursed Orb",
+        "Dropped Yen",
+        "Herbs",
+        "Ice Shard",
+        "Iron Ore",
+        "Loot Bag",
+        "Severed Head",
+        "Stone",
+        "Wild Mushroom",
+        "Wood",
     }) do
         addOpt(baseName)
-    end
-
-    local itemsMod = Runtime.Modules.Items
-    if itemsMod and type(itemsMod.List) == "table" then
-        for _, v in pairs(itemsMod.List) do
-            if type(v) == "table" and v.Name then
-                local k = tostring(v.Kind or "")
-                if k == "Material" or k == "Cursed" or k == "Valuable" or k == "Consumable" then
-                    addOpt(v.Name)
-                end
-            end
-        end
     end
 
     local _, liveNames = Runtime.scanPlaceLootables()
@@ -3683,6 +3833,17 @@ function Runtime.buildLootCatalog()
     table.sort(opts)
     Runtime.Loot.Options = opts
     return opts
+end
+
+if Runtime.Remotes.Belongings and Runtime.Remotes.Belongings:IsA("RemoteEvent") then
+    trackConn(Runtime.Remotes.Belongings.OnClientEvent:Connect(function(kind, bagId)
+        if kind == "open" and bagId ~= nil and Config.AutoCollectLoot and os.clock() <= (Runtime.Loot.AutoBelongUntil or 0) then
+            Runtime.Loot.AutoBelongUntil = 0
+            pcall(function()
+                Runtime.Remotes.Belongings:FireServer("all", bagId)
+            end)
+        end
+    end))
 end
 
 function Runtime.collectLoot(char, hrp)
@@ -3706,6 +3867,9 @@ function Runtime.collectLoot(char, hrp)
 
     Runtime.Combat.ActiveTarget = nil
     LastPromptAt = now
+    if best.Label == "Belongings" then
+        Runtime.Loot.AutoBelongUntil = now + 2.5
+    end
     local pr = best.Prompt
     if pr and pr.Enabled then
         if bestDist > math.max(4, pr.MaxActivationDistance - 2) then
@@ -5353,7 +5517,7 @@ Runtime.UI.FarmTab:Divider()
 Runtime.UI.LootSec = Runtime.UI.FarmTab:Section({ Title = "Auto Loot", Opened = true })
 do
     local initialLootOpts = Runtime.buildLootCatalog()
-    Config.SelectedLootItem = Runtime.ensureValidOption(initialLootOpts, Config.SelectedLootItem, initialLootOpts[1] or "Loot Bag")
+    Config.SelectedLootItem = Runtime.ensureValidOption(initialLootOpts, Config.SelectedLootItem, "Loot Bag")
     Runtime.UI.LootSec:Toggle({
         Title = "Auto Loot",
         Value = Config.AutoCollectLoot,
