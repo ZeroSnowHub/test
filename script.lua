@@ -1,4 +1,4 @@
--- v4
+-- v1
 local _env = (type(getgenv) == "function" and getgenv()) or _G
 if _env.ZeroSnowUnload then
     pcall(_env.ZeroSnowUnload)
@@ -264,12 +264,22 @@ local DivergentFistMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder
 local FrameRushMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Projection Sorcery") and AbilitiesReplicatorFolder["Projection Sorcery"]:FindFirstChild("FrameRush")
 local PureLoveMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Rika") and AbilitiesReplicatorFolder.Rika:FindFirstChild("PureLove")
 
+local TenShadowsRepFolder = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Ten Shadows")
+
 local PhoneRemote = RemotesFolder and RemotesFolder:FindFirstChild("Phone")
 local MissionActionRemote = RemotesFolder and RemotesFolder:FindFirstChild("MissionAction")
 local StoryActRemote = RemotesFolder and RemotesFolder:FindFirstChild("StoryAct")
 local CurseFeastRemote = RemotesFolder and RemotesFolder:FindFirstChild("CurseFeast")
 
 local Runtime = {
+    Visuals = {
+        Shadows = TenShadowsRepFolder and TenShadowsRepFolder:FindFirstChild("Shadows"),
+        Nue = TenShadowsRepFolder and TenShadowsRepFolder:FindFirstChild("Nue"),
+        Mahoraga = TenShadowsRepFolder and TenShadowsRepFolder:FindFirstChild("Mahoraga"),
+        Toad = TenShadowsRepFolder and TenShadowsRepFolder:FindFirstChild("Toad"),
+        PiercingOx = TenShadowsRepFolder and TenShadowsRepFolder:FindFirstChild("PiercingOx"),
+        RoundDeer = TenShadowsRepFolder and TenShadowsRepFolder:FindFirstChild("RoundDeer"),
+    },
     Modules = {
         Journal = TitanFolder and safeReq(TitanFolder:FindFirstChild("Journal")),
         ChallengeBosses = TitanFolder and safeReq(TitanFolder:FindFirstChild("ChallengeBosses")),
@@ -296,6 +306,13 @@ local Runtime = {
         CarryBox = RemotesFolder and RemotesFolder:FindFirstChild("CarryBox"),
         CaseUI = RemotesFolder and RemotesFolder:FindFirstChild("CaseUI"),
         Belongings = RemotesFolder and RemotesFolder:FindFirstChild("Belongings"),
+        Job = RemotesFolder and RemotesFolder:FindFirstChild("Job"),
+        KaisenTalk = RemotesFolder and RemotesFolder:FindFirstChild("KaisenTalk"),
+        KaisenInfo = RemotesFolder and RemotesFolder:FindFirstChild("KaisenInfo"),
+        Standing = RemotesFolder and RemotesFolder:FindFirstChild("Standing"),
+        Spar = RemotesFolder and RemotesFolder:FindFirstChild("Spar"),
+        Guide = RemotesFolder and RemotesFolder:FindFirstChild("Guide"),
+        TenShadows = RemotesFolder and RemotesFolder:FindFirstChild("TenShadows"),
     },
     BlockAnimIds = {},
     GuardActiveUntil = setmetatable({}, { __mode = "k" }),
@@ -309,6 +326,8 @@ local Runtime = {
     Boss = { LastPromptAt = 0, StatusText = "" },
     Contract = { State = "off", Target = nil, UserId = nil, Pos = nil, LastActionAt = 0 },
     Bounty = { LastActionAt = 0, ActiveTargetName = nil },
+    Grade = { Info = nil, LastPollAt = 0, Polling = false, Trial = nil, Underworld = nil, LastActionAt = 0, LastPhoneAt = 0, LastStandAt = 0, LastGuideAt = 0, BusyTalk = false, TalkStartedAt = 0, NpcCooldowns = {}, PatrolAt = 0 },
+    TenShadow = { Order = { "Toad", "Rabbit Escape", "Nue", "Great Serpent", "Piercing Ox", "Round Deer", "Max Elephant", "Mahoraga" }, Set = { ["Divine Dogs"] = true, ["Toad"] = true, ["Rabbit Escape"] = true, ["Nue"] = true, ["Great Serpent"] = true, ["Piercing Ox"] = true, ["Round Deer"] = true, ["Max Elephant"] = true, ["Mahoraga"] = true }, EvadeUntil = 0, EvadePos = nil, LastSummonAt = 0, AnchorPos = nil, LastRitual = nil },
     Patrol = { Idx = 1, LastStepAt = 0 },
     Stats = { LastSpendAt = 0 },
     Teleport = { List = {}, Labels = {}, ByLabel = {} },
@@ -645,7 +664,9 @@ local ParryState = {
     HandledTracks = setmetatable({}, { __mode = "k" }),
     EntitiesRef = nil,
     TenShadowsRef = nil,
+    RaidArenaRef = nil,
     PlayersWatched = false,
+    LastStepAt = 0,
 }
 local LastAttackAt = 0
 local LastCritAt = 0
@@ -666,6 +687,10 @@ local Config = {
 
     AutoQuest = false,
     AutoJob = false,
+    AutoGradeSorcerer = false,
+    AutoGradeKiller = false,
+    AutoTenShadow = false,
+    SelectedShikigami = "Auto Next",
     AutoFarmHostiles = false,
     SelectedFarmMob = "All Hostiles",
     FarmPatrol = true,
@@ -877,6 +902,9 @@ end
 
 local function isAllied(myChar, targetChar)
     if targetChar == myChar then return true end
+    if targetChar and (targetChar:GetAttribute("Faction") == "Ritual" or targetChar:GetAttribute("Prime") ~= nil) then
+        return false
+    end
     if Factions and type(Factions.Allied) == "function" then
         local ok, allied = pcall(Factions.Allied, myChar, targetChar)
         if ok and allied then return true end
@@ -890,6 +918,9 @@ end
 
 local function isOwnOrOwnSummon(myChar, targetChar)
     if not targetChar or targetChar == myChar then return true end
+    if targetChar:GetAttribute("Faction") == "Ritual" or targetChar:GetAttribute("Prime") ~= nil then
+        return false
+    end
     local summonOf = targetChar:GetAttribute("SummonOf")
     if type(summonOf) == "number" and summonOf == LocalPlayer.UserId then
         return true
@@ -1167,8 +1198,9 @@ end
 
 local function getCombatCFrame(targetRoot, mode, dist, targetModel)
     local pos = targetRoot.Position
+    local reqDist = tonumber(dist) or 4.4
     if mode == "Above" and not Config.AutoParry then
-        local camPos = pos + Vector3.new(0, dist, 0)
+        local camPos = pos + Vector3.new(0, math.clamp(reqDist, 3.5, 16), 0)
         return CFrame.lookAt(camPos, pos)
     end
     local look = targetRoot.CFrame.LookVector
@@ -1179,24 +1211,24 @@ local function getCombatCFrame(targetRoot, mode, dist, targetModel)
         flatLook = flatLook.Unit
     end
     local baseCF = CFrame.lookAt(pos, pos + flatLook)
-    local stickDist = Config.AutoParry and math.clamp(dist or 4.2, 3.6, 4.4) or (tonumber(dist) or 5.0)
+    local stickDist = math.clamp(reqDist, 3.4, 4.6)
     local backPos = (baseCF * CFrame.new(0, 0, stickDist)).Position
-
-    if not Config.AutoParry then
-        return CFrame.lookAt(backPos, pos)
-    end
 
     local tgt = targetModel or targetRoot.Parent
     local myChar = LocalPlayer.Character
-    local entities = getEntitiesFolder()
     local threats = {}
-    if entities then
-        for _, m in ipairs(entities:GetChildren()) do
-            if m ~= tgt and m ~= myChar and m.Parent and not isDeadModel(m) and not isCivilian(m) and not isAllied(myChar, m) then
+    local pools = {}
+    local entities = getEntitiesFolder()
+    if entities then table.insert(pools, entities:GetChildren()) end
+    local raidArena = Workspace:FindFirstChild("RaidArena")
+    if raidArena then table.insert(pools, raidArena:GetDescendants()) end
+    for _, list in ipairs(pools) do
+        for _, m in ipairs(list) do
+            if m:IsA("Model") and m ~= tgt and m ~= myChar and m.Parent and not isDeadModel(m) and not isCivilian(m) and not isAllied(myChar, m) then
                 local r = getEntityRoot(m)
                 if r then
                     local d = (r.Position - pos).Magnitude
-                    if d <= 22 then
+                    if d <= 24 then
                         local activeAtk = PendingParry[m] ~= nil or (m:GetAttribute("InCombat") == true)
                         if not activeAtk then
                             local anim = getEntityAnimator(m)
@@ -1222,21 +1254,21 @@ local function getCombatCFrame(targetRoot, mode, dist, targetModel)
 
     local candidates = {
         backPos,
-        (baseCF * CFrame.new(-1.65, 0, stickDist * 0.90)).Position,
-        (baseCF * CFrame.new(1.65, 0, stickDist * 0.90)).Position,
+        (baseCF * CFrame.new(-1.45, 0, stickDist * 0.92)).Position,
+        (baseCF * CFrame.new(1.45, 0, stickDist * 0.92)).Position,
     }
     local bestPos = candidates[1]
     local bestRisk = math.huge
     for idx, cand in ipairs(candidates) do
-        local risk = (idx == 1) and 0 or 0.4
+        local risk = (idx == 1) and 0 or 0.35
         for _, th in ipairs(threats) do
             local delta = cand - th.pos
             local d = delta.Magnitude
             if d < 18 then
-                local weight = th.active and 2.6 or 1.0
+                local weight = th.active and 2.8 or 1.0
                 risk = risk + (18 - d) * weight
                 if d > 0.2 and th.look:Dot(delta / d) > 0.35 then
-                    risk = risk + 4.5 * weight
+                    risk = risk + 4.8 * weight
                 end
             end
         end
@@ -1315,6 +1347,24 @@ local function getNearestHostile(maxDist, includePlayers, filterMode)
             end
         end
     end
+
+    if Config.AutoTenShadow or LocalPlayer:GetAttribute("ShadowRitual") ~= nil or LocalPlayer:GetAttribute("CaughtRitual") ~= nil then
+        local tsFolder = Workspace:FindFirstChild("TenShadows")
+        if tsFolder then
+            for _, model in ipairs(tsFolder:GetChildren()) do
+                if model:IsA("Model") and isHostileTarget(char, model, false, filterMode) then
+                    local tRoot = getEntityRoot(model)
+                    if tRoot then
+                        local d = (tRoot.Position - hrp.Position).Magnitude
+                        if d < bestDist then
+                            bestDist = d
+                            bestModel = model
+                        end
+                    end
+                end
+            end
+        end
+    end
     return bestModel, bestDist
 end
 
@@ -1376,13 +1426,13 @@ end
 
 function ParryState.getLead()
     local rtt = getNetworkRTT()
-    local effDt = math.clamp(math.max(ParryState.AvgDt or 0.0167, (ParryState.LastDt or 0.0167) * 0.80), 0.008, 0.11)
-    return math.clamp(rtt + 0.036 + effDt * 0.72, 0.055, 0.36)
+    local effDt = math.clamp(math.max(ParryState.AvgDt or 0.0167, (ParryState.LastDt or 0.0167) * 0.85), 0.008, 0.12)
+    return math.clamp(rtt + 0.042 + effDt * 0.85, 0.062, 0.38)
 end
 
 function ParryState.getHoldSec()
     local effDt = math.clamp(math.max(ParryState.AvgDt or 0.0167, ParryState.LastDt or 0.0167), 0.008, 0.09)
-    return math.clamp(PerfectWindow + effDt + 0.022, 0.115, 0.175)
+    return math.clamp(PerfectWindow + effDt + 0.032, 0.13, 0.21)
 end
 
 local function needFeintForParry(beh, now)
@@ -1461,6 +1511,9 @@ local function executeParryBlock()
     end
     local cam = Workspace.CurrentCamera
     fireInput("M1", false, cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1))
+    if (now - LastCritAt) <= 0.45 then
+        fireInput("Critical", false, {})
+    end
 
     local needFeint = needFeintForParry(beh, now)
 
@@ -1471,7 +1524,7 @@ local function executeParryBlock()
         local pressTime = os.clock()
         ParryState.Blocking = true
         ParryState.BlockStartedAt = pressTime
-        ParryState.HoldM1Until = pressTime + holdSec + 0.01
+        ParryState.HoldM1Until = pressTime + holdSec + 0.012
         LastParryAt = pressTime
         fireInput("Block", true, {})
         task.delay(holdSec, function()
@@ -1487,15 +1540,13 @@ local function executeParryBlock()
         if needFeint then
             ParryState.LastFeintAt = now
             fireInput("M2", true, {})
+            fireInput("M2", false, {})
         end
         task.defer(function()
             if not Running or not Config.AutoParry or ParryState.BlockToken ~= tok then return end
-            if needFeint then
-                fireInput("M2", false, {})
-            end
             pressAndReleaseBlock()
         end)
-        task.delay(0.035, function()
+        task.delay(0.018, function()
             if not didPress and Running and Config.AutoParry and ParryState.BlockToken == tok and not ParryState.Blocking then
                 pressAndReleaseBlock()
             end
@@ -1542,6 +1593,7 @@ local function isThreatToMe(attacker, myRoot, explicitVictim, origin, dir, projR
         return false, nil
     end
 
+    local eRoot = getEntityRoot(attacker)
     if not eRoot then return false, nil end
     if attacker:GetAttribute("Dead") == true
         or attacker:GetAttribute("KnockedDown") == true
@@ -1554,23 +1606,23 @@ local function isThreatToMe(attacker, myRoot, explicitVictim, origin, dir, projR
     end
     local toMe = myRoot.Position - eRoot.Position
     local dist = toMe.Magnitude
-    if dist <= 8.0 then
+    if dist <= 11.5 then
         return true, nil
     end
     local toMeDir = dist > 0.05 and (toMe / dist) or Vector3.new(0, 0, -1)
     local lookDot = eRoot.CFrame.LookVector:Dot(toMeDir)
     local moveDot = eRoot.AssemblyLinearVelocity:Dot(toMeDir)
-    if dist <= 16.5 then
-        if lookDot >= 0.25 or moveDot >= 4.5 then
+    if dist <= 22.0 then
+        if lookDot >= 0.1 or moveDot >= 3.0 or attacker:GetAttribute("Boss") ~= nil or attacker:GetAttribute("Faction") == "Ritual" then
             return true, nil
         end
         return false, nil
     end
-    if dist <= 42 then
-        if (attacker:GetAttribute("Boss") ~= nil or attacker:GetAttribute("BossId") ~= nil) and lookDot >= 0.65 then
+    if dist <= 54 then
+        if (attacker:GetAttribute("Boss") ~= nil or attacker:GetAttribute("BossId") ~= nil or attacker:GetAttribute("Faction") == "Ritual") and lookDot >= 0.45 then
             return true, nil
         end
-        if lookDot >= 0.55 and moveDot >= 12 then
+        if lookDot >= 0.45 and moveDot >= 8 then
             return true, nil
         end
     end
@@ -1753,7 +1805,13 @@ if VisualPacket and VisualPacket.OnClientEvent then
                 end
             end
             return
-        elseif not Config.AutoParry then
+        end
+
+        if Config.AutoTenShadow and Runtime.handleTenShadowVisualPacket then
+            pcall(Runtime.handleTenShadowVisualPacket, visual, props, myChar, myRoot)
+        end
+
+        if not Config.AutoParry then
             return
         elseif CombatParryMod and visual == CombatParryMod then
             if props.Character == myChar then
@@ -2096,6 +2154,34 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
+        if Runtime.Visuals.Shadows and visual == Runtime.Visuals.Shadows then
+            local idx = props.Index
+            if idx == "Bite" or idx == "Rend" or idx == "Claw" or idx == "Slice" or idx == "Kick" then
+                if isThreatToMe(attacker, myRoot, props.Victim) then
+                    enqueueParry(attacker, attacker, 0.14, false)
+                end
+            elseif idx == "Drop" or idx == "Stomp" or idx == "Quake" or idx == "Erupt" or idx == "Crush" then
+                if isThreatToMe(attacker, myRoot, props.Victim) then
+                    enqueueParry(attacker, attacker, 0.18, true)
+                end
+            end
+            return
+        end
+
+        if Runtime.Visuals.PiercingOx and visual == Runtime.Visuals.PiercingOx then
+            if (props.Index == "Charge" or props.Index == "Lane") and isThreatToMe(attacker, myRoot, props.Victim) then
+                enqueueParry(attacker, attacker, 0.22, true)
+            end
+            return
+        end
+
+        if Runtime.Visuals.Nue and visual == Runtime.Visuals.Nue then
+            if (props.Index == "Catch" or props.Index == "Gust" or props.Index == "Land") and isThreatToMe(attacker, myRoot, props.Victim) then
+                enqueueParry(attacker, attacker, 0.18, false)
+            end
+            return
+        end
+
         if BossTojiMod and visual == BossTojiMod then
             local idx = props.Index
             if idx == "Stab" or idx == "Phase" or idx == "Vanish" then
@@ -2266,6 +2352,7 @@ local function clearWatcherConns()
     table.clear(ParryWatcherConns)
     ParryState.EntitiesRef = nil
     ParryState.TenShadowsRef = nil
+    ParryState.RaidArenaRef = nil
     ParryState.PlayersWatched = false
     for m in pairs(PendingAnimWaiters) do
         clearAnimWaiter(m)
@@ -2334,6 +2421,29 @@ local function syncAllAnimHooks()
                         attachEntityAnimator(child)
                     end
                 end)
+            end))
+        end
+    end
+
+    local raidArena = Workspace:FindFirstChild("RaidArena")
+    if raidArena then
+        for _, model in ipairs(raidArena:GetDescendants()) do
+            if model:IsA("Model") and (model:FindFirstChildOfClass("Humanoid") or model:FindFirstChildOfClass("AnimationController")) and not isOwnOrOwnSummon(char, model) and not isDeadModel(model) and not isCivilian(model) then
+                attachEntityAnimator(model)
+            end
+        end
+        if ParryState.RaidArenaRef ~= raidArena then
+            ParryState.RaidArenaRef = raidArena
+            table.insert(ParryWatcherConns, raidArena.DescendantAdded:Connect(function(desc)
+                if not Running or not Config.AutoParry then return end
+                if desc:IsA("Model") or desc:IsA("Animator") then
+                    task.defer(function()
+                        local m = desc:IsA("Model") and desc or desc:FindFirstAncestorOfClass("Model")
+                        if Running and Config.AutoParry and m and m.Parent and (m:FindFirstChildOfClass("Humanoid") or m:FindFirstChildOfClass("AnimationController")) and not isOwnOrOwnSummon(LocalPlayer.Character, m) and not isCivilian(m) then
+                            attachEntityAnimator(m)
+                        end
+                    end)
+                end
             end))
         end
     end
@@ -2475,6 +2585,17 @@ function Runtime.isSkillAvailable(char, tool, cost, now)
     if tool:GetAttribute("WeaponClass") == nil then
         return false
     end
+    if tool:GetAttribute("WeaponClass") == "Ten Shadows" then
+        if LocalPlayer:GetAttribute("ShadowRitual") ~= nil then
+            return false
+        end
+        if Runtime.TenShadow and Runtime.TenShadow.Set and Runtime.TenShadow.Set[tool.Name] then
+            local tamedStr = "," .. tostring(LocalPlayer:GetAttribute("TamedShadows") or "") .. ","
+            if tool.Name == "Mahoraga" or not string.find(tamedStr, "," .. tool.Name .. ",", 1, true) then
+                return false
+            end
+        end
+    end
     local lastUsed = Runtime.Combat.SkillCooldowns[tool] or 0
     if (now - lastUsed) < 1.6 then return false end
 
@@ -2569,7 +2690,7 @@ local function performAttackCycle(forcedTarget)
     end
 
     Runtime.Combat.ActiveTarget = target
-    Runtime.Combat.ActiveUntil = now + 0.25
+    Runtime.Combat.ActiveUntil = now + 0.35
 
     local tRoot = getEntityRoot(target)
     if not tRoot then return end
@@ -2579,20 +2700,9 @@ local function performAttackCycle(forcedTarget)
         fireInput("Aim", true, tRoot.Position)
     else
         local mode = Config.FarmOffsetMode == "Above" and "Above" or "Behind"
-        local toMeFlat = Vector3.new(hrp.Position.X - tRoot.Position.X, 0, hrp.Position.Z - tRoot.Position.Z)
-        local tLook = tRoot.CFrame.LookVector
-        local behindFlat = Vector3.new(-tLook.X, 0, -tLook.Z)
-        local backAlign = (toMeFlat.Magnitude > 0.1 and behindFlat.Magnitude > 0.1) and toMeFlat.Unit:Dot(behindFlat.Unit) or 1
-        if dist > (Config.AutoParry and 4.6 or (Config.FarmDistance + 1.2)) or backAlign < 0.55 then
-            local cf = getCombatCFrame(tRoot, mode, Config.FarmDistance, target)
-            moveToCFrame(hrp, cf)
-            dist = (tRoot.Position - hrp.Position).Magnitude
-        else
-            local flatLook = Vector3.new(tRoot.Position.X, hrp.Position.Y, tRoot.Position.Z)
-            if (flatLook - hrp.Position).Magnitude > 0.2 then
-                hrp.CFrame = CFrame.lookAt(hrp.Position, flatLook)
-            end
-        end
+        local cf = getCombatCFrame(tRoot, mode, Config.FarmDistance, target)
+        moveToCFrame(hrp, cf)
+        dist = (tRoot.Position - hrp.Position).Magnitude
         fireInput("Aim", true, tRoot.Position)
     end
 
@@ -2716,6 +2826,9 @@ local function performAttackCycle(forcedTarget)
         return
     end
 
+    if Config.AutoParry and shouldPauseAttackForParry() then
+        return
+    end
     if (now - LastAttackAt) < 0.09 then
         return
     end
@@ -2913,6 +3026,17 @@ function ParryState.scanActiveTracks(now, hrp, myChar)
             end
         end
     end
+    local raidArena = Workspace:FindFirstChild("RaidArena")
+    if raidArena then
+        for _, m in ipairs(raidArena:GetDescendants()) do
+            if m:IsA("Model") and not EnemyAnimConns[m] and m ~= myChar and not isDeadModel(m) and not isCivilian(m) and not isOwnOrOwnSummon(myChar, m) then
+                local r = getEntityRoot(m)
+                if r and (r.Position - hrp.Position).Magnitude <= 36 then
+                    attachEntityAnimator(m)
+                end
+            end
+        end
+    end
     for model in pairs(EnemyAnimConns) do
         checkModel(model)
     end
@@ -2926,6 +3050,11 @@ end
 
 function ParryState.step(frameDt)
     if not Running then return end
+    local stepNow = os.clock()
+    if frameDt ~= nil and (stepNow - (ParryState.LastStepAt or 0)) < 0.004 then
+        return
+    end
+    ParryState.LastStepAt = stepNow
     pcall(function()
         local myChar, hrp = getMyChar()
         if not myChar or not hrp then return end
@@ -2961,9 +3090,45 @@ function ParryState.step(frameDt)
     end)
 end
 
-trackConn(RunService.PreSimulation:Connect(function()
-    if not Running or not Config.AutoParry then return end
-    ParryState.step(nil)
+function Runtime.stickBehindActiveTarget()
+    if not Running or Runtime.Combat.Evading then return end
+    if not (Config.AutoRaid or Config.AutoBoss or Config.AutoFarmHostiles or Config.AutoJob or Config.AutoQuest or Config.AutoGradeSorcerer or Config.AutoGradeKiller or Config.AutoTenShadow) then
+        return
+    end
+    local now = os.clock()
+    if Config.AutoTenShadow and now < (Runtime.TenShadow.EvadeUntil or 0) then
+        return
+    end
+    if now < (Runtime.Clash.BusyUntil or 0) or LocalPlayer:GetAttribute("InVeilChant") == true then
+        return
+    end
+    if LocalPlayer:GetAttribute("InMenu") == true or LocalPlayer:GetAttribute("InCutscene") == true then
+        return
+    end
+    local activeTgt = Runtime.Combat.ActiveTarget
+    if not activeTgt or now > (Runtime.Combat.ActiveUntil or 0) or not activeTgt.Parent or isDeadModel(activeTgt) then
+        return
+    end
+    local char, hrp = getMyChar()
+    if not char or not hrp or char:GetAttribute("KnockedDown") or char:GetAttribute("Carried") then
+        return
+    end
+    local aRoot = getEntityRoot(activeTgt)
+    if aRoot and not isRangedWeapon() then
+        moveToCFrame(hrp, getCombatCFrame(aRoot, Config.FarmOffsetMode, Config.FarmDistance, activeTgt))
+    end
+end
+
+trackConn(RunService.PreRender:Connect(function()
+    Runtime.stickBehindActiveTarget()
+end))
+
+trackConn(RunService.PreSimulation:Connect(function(dt)
+    if not Running then return end
+    Runtime.stickBehindActiveTarget()
+    if Config.AutoParry then
+        ParryState.step(dt)
+    end
 end))
 
 function Runtime.updateLowHpEvade(char, hrp, hum)
@@ -3015,6 +3180,11 @@ function Runtime.updateLowHpEvade(char, hrp, hum)
     local resumePct = math.clamp(math.max(tonumber(Config.RecoverHpThreshold) or 85, lowPct + 5), 10, 100)
     local height = math.clamp(tonumber(Config.LowHpHeight) or 120, 40, 300)
 
+    local inRitual = LocalPlayer:GetAttribute("ShadowRitual") ~= nil or LocalPlayer:GetAttribute("CaughtRitual") ~= nil
+    if inRitual and Config.AutoTenShadow then
+        height = math.min(height, 21)
+    end
+
     if Runtime.Combat.Evading then
         if hpPct >= (resumePct - 0.1) then
             local ret = Runtime.Combat.ReturnCF
@@ -3022,7 +3192,7 @@ function Runtime.updateLowHpEvade(char, hrp, hum)
             Runtime.Combat.EvadeBasePos = nil
             Runtime.Combat.ReturnCF = nil
             local tgt = Runtime.Combat.ActiveTarget
-            local autoCombat = Config.AutoRaid or Config.AutoBoss or Config.AutoFarmHostiles or Config.AutoJob or Config.AutoQuest
+            local autoCombat = Config.AutoRaid or Config.AutoBoss or Config.AutoFarmHostiles or Config.AutoJob or Config.AutoQuest or Config.AutoGradeSorcerer or Config.AutoGradeKiller or Config.AutoTenShadow
             if autoCombat and tgt and tgt.Parent and not isDeadModel(tgt) then
                 local tRoot = getEntityRoot(tgt)
                 if tRoot then
@@ -3037,7 +3207,7 @@ function Runtime.updateLowHpEvade(char, hrp, hum)
         end
         local base = Runtime.Combat.EvadeBasePos or hrp.Position
         Runtime.Combat.EvadeBasePos = base
-        local skyCF = CFrame.new(base.X, base.Y + height, base.Z)
+        local skyCF = inRitual and CFrame.new(base.X + 34, base.Y + height, base.Z) or CFrame.new(base.X, base.Y + height, base.Z)
         moveToCFrame(hrp, skyCF)
         return true
     end
@@ -3054,7 +3224,7 @@ function Runtime.updateLowHpEvade(char, hrp, hum)
             ParryState.Blocking = false
             fireInput("Block", false, {})
         end
-        local skyCF = CFrame.new(hrp.Position.X, hrp.Position.Y + height, hrp.Position.Z)
+        local skyCF = inRitual and CFrame.new(hrp.Position.X + 34, hrp.Position.Y + height, hrp.Position.Z) or CFrame.new(hrp.Position.X, hrp.Position.Y + height, hrp.Position.Z)
         moveToCFrame(hrp, skyCF)
         return true
     end
@@ -3067,18 +3237,12 @@ trackConn(RunService.Heartbeat:Connect(function(dt)
     if not char then return end
 
     local evadingNow = Runtime.updateLowHpEvade(char, hrp, hum)
-    ParryState.step(dt)
+    if (os.clock() - (ParryState.LastStepAt or 0)) >= 0.024 or not Config.AutoParry then
+        ParryState.step(dt)
+    end
 
-    if not evadingNow and Config.AutoParry and os.clock() >= (Runtime.Clash.BusyUntil or 0) and LocalPlayer:GetAttribute("InVeilChant") ~= true and (Config.AutoRaid or Config.AutoBoss or Config.AutoFarmHostiles or Config.AutoJob or Config.AutoQuest) then
-        local activeTgt = Runtime.Combat.ActiveTarget
-        if activeTgt and os.clock() <= (Runtime.Combat.ActiveUntil or 0) and activeTgt.Parent and not isDeadModel(activeTgt) then
-            if not (char:GetAttribute("KnockedDown") or char:GetAttribute("Carried")) and LocalPlayer:GetAttribute("InMenu") ~= true and LocalPlayer:GetAttribute("InCutscene") ~= true then
-                local aRoot = getEntityRoot(activeTgt)
-                if aRoot and not isRangedWeapon() then
-                    moveToCFrame(hrp, getCombatCFrame(aRoot, Config.FarmOffsetMode, Config.FarmDistance, activeTgt))
-                end
-            end
-        end
+    if not evadingNow then
+        Runtime.stickBehindActiveTarget()
     end
 
     if Config.WalkSpeedEnabled and hum.WalkSpeed ~= Config.WalkSpeedValue then
@@ -3112,7 +3276,7 @@ trackConn(UserInputService.JumpRequest:Connect(function()
 end))
 
 function Runtime.isClashActive()
-    return Config.AutoParry or Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest
+    return Config.AutoParry or Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest or Config.AutoGradeSorcerer or Config.AutoGradeKiller or Config.AutoTenShadow
 end
 
 do
@@ -3909,7 +4073,7 @@ local function scanPromptsAndCollect()
     local now = os.clock()
     if now - LastPromptAt < 0.25 then return end
 
-    local inAutoCombat = Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest
+    local inAutoCombat = Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest or Config.AutoGradeSorcerer or Config.AutoGradeKiller or Config.AutoTenShadow
     if inAutoCombat then
         local entities = getEntitiesFolder()
         if entities then
@@ -3958,7 +4122,7 @@ trackThread(task.spawn(function()
             if Config.AutoStats then
                 pcall(Runtime.stepAutoStats)
             end
-            if Config.AutoCollectLoot or Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest then
+            if Config.AutoCollectLoot or Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest or Config.AutoGradeSorcerer or Config.AutoGradeKiller or Config.AutoTenShadow then
                 pcall(scanPromptsAndCollect)
             end
         end
@@ -4260,7 +4424,7 @@ local function stepMissions(char, hrp)
         if enemy then
             local eRoot = getEntityRoot(enemy)
             if eRoot then
-                local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
+                local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance, enemy)
                 moveToCFrame(hrp, cf)
                 performAttackCycle(enemy)
                 return true
@@ -4417,7 +4581,7 @@ function Runtime.stepBoss(char, hrp)
     if chosen.model and not isDeadModel(chosen.model) then
         local eRoot = getEntityRoot(chosen.model)
         if eRoot then
-            local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
+            local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance, chosen.model)
             moveToCFrame(hrp, cf)
             performAttackCycle(chosen.model)
             return true
@@ -4646,7 +4810,9 @@ function Runtime.stepJob(char, hrp)
     if cTarget then
         local tRoot = getEntityRoot(cTarget)
         if tRoot then
-            moveToCFrame(hrp, getCombatCFrame(tRoot, Config.FarmOffsetMode, Config.FarmDistance))
+            moveToCFrame(hrp, getCombatCFrame(tRoot, Config.FarmOffsetMode, Config.FarmDistance, cTarget))
+            Runtime.Combat.ActiveTarget = cTarget
+            Runtime.Combat.ActiveUntil = now + 0.35
             local d = (tRoot.Position - hrp.Position).Magnitude
             if cTarget:GetAttribute("KnockedDown") == true and d <= 9 then
                 releaseChargeIfActive()
@@ -4705,7 +4871,7 @@ function Runtime.stepJob(char, hrp)
                 if string.find(string.lower(getDisplayName(m)), string.lower(Runtime.Bounty.ActiveTargetName), 1, true) and not isDeadModel(m) then
                     local r = getEntityRoot(m)
                     if r then
-                        moveToCFrame(hrp, getCombatCFrame(r, Config.FarmOffsetMode, Config.FarmDistance))
+                        moveToCFrame(hrp, getCombatCFrame(r, Config.FarmOffsetMode, Config.FarmDistance, m))
                         performAttackCycle(m)
                         return true
                     end
@@ -4913,6 +5079,634 @@ function Runtime.teleportToPosition(pos)
     end)
 end
 
+function Runtime.pollGradeInfo()
+    local g = Runtime.Grade
+    local now = os.clock()
+    if HttpService then
+        local gt = LocalPlayer:GetAttribute("GradeTrial")
+        if type(gt) == "string" and gt ~= "" then
+            local ok, dec = pcall(function() return HttpService:JSONDecode(gt) end)
+            g.Trial = (ok and type(dec) == "table") and dec or nil
+        else
+            g.Trial = nil
+        end
+        local uw = LocalPlayer:GetAttribute("UnderworldJob")
+        if type(uw) == "string" and uw ~= "" then
+            local ok, dec = pcall(function() return HttpService:JSONDecode(uw) end)
+            g.Underworld = (ok and type(dec) == "table") and dec or nil
+        else
+            g.Underworld = nil
+        end
+    end
+    if g.BusyTalk and (now - (g.TalkStartedAt or 0)) > 9.5 then
+        g.BusyTalk = false
+    end
+    if not g.Polling and (now - (g.LastPollAt or 0)) >= 1.6 and Runtime.Remotes.Job then
+        g.Polling = true
+        g.LastPollAt = now
+        task.spawn(function()
+            local ok, res = pcall(function()
+                return Runtime.Remotes.Job:InvokeServer("Info")
+            end)
+            if ok and type(res) == "table" then
+                g.Info = res
+            end
+            g.Polling = false
+        end)
+    end
+    return g.Info
+end
+
+function Runtime.gradeRank(gradeStr)
+    local s = string.lower(tostring(gradeStr or ""))
+    if string.find(s, "special grade 1", 1, true) then return 4 end
+    if string.find(s, "special", 1, true) then return 6 end
+    if string.find(s, "semi", 1, true) and string.find(s, "1", 1, true) then return 4 end
+    if string.find(s, "semi", 1, true) and string.find(s, "2", 1, true) then return 2.5 end
+    if string.find(s, "1", 1, true) then return 5 end
+    if string.find(s, "2", 1, true) then return 3 end
+    if string.find(s, "3", 1, true) then return 2 end
+    if string.find(s, "4", 1, true) then return 1 end
+    return 0
+end
+
+function Runtime.pickKaisenVouchOption(choices)
+    if type(choices) ~= "table" then return nil end
+    local best = nil
+    local bestScore = -100
+    for _, ch in ipairs(choices) do
+        if type(ch) == "table" then
+            local txt = string.lower(tostring(ch.Text or ch.Word or ch.Option or ch.Verb or ""))
+            local verb = string.lower(tostring(ch.Verb or ""))
+            local sc = 0
+            if string.find(txt, "vouch", 1, true) or string.find(txt, "recommend", 1, true) then sc = sc + 50 end
+            if string.find(txt, "spar", 1, true) or string.find(txt, "fight", 1, true) or string.find(txt, "test", 1, true) then sc = sc + 35 end
+            if string.find(txt, "yes", 1, true) or string.find(txt, "sure", 1, true) or string.find(txt, "ready", 1, true) or string.find(txt, "accept", 1, true) or string.find(txt, "ask", 1, true) then sc = sc + 20 end
+            if verb == "option" or ch.Option ~= nil then sc = sc + 10 end
+            if string.find(txt, "bye", 1, true) or string.find(txt, "leave", 1, true) or string.find(txt, "nevermind", 1, true) or string.find(txt, "backoff", 1, true) or string.find(txt, "provoke", 1, true) then
+                sc = sc - 60
+            end
+            if sc > bestScore then
+                bestScore = sc
+                best = ch
+            end
+        end
+    end
+    return (bestScore >= 0) and best or nil
+end
+
+function Runtime.findGojoEntity()
+    local sp = Workspace:FindFirstChild("StoryPeople")
+    if sp then
+        for _, m in ipairs(sp:GetChildren()) do
+            local n = string.lower(m.Name)
+            local attr = string.lower(tostring(m:GetAttribute("StoryPerson") or ""))
+            if string.find(n, "gojo", 1, true) or attr == "gojo" then
+                return m
+            end
+        end
+    end
+    return nil
+end
+
+function Runtime.stepGradeSorcerer(char, hrp)
+    local now = os.clock()
+    local info = Runtime.pollGradeInfo()
+    local promo = type(info) == "table" and info.Promo or nil
+    local g = Runtime.Grade
+
+    local entities = getEntitiesFolder()
+    if entities then
+        for _, m in ipairs(entities:GetChildren()) do
+            if m ~= char and m:GetAttribute("Kaisen") ~= nil and not isDeadModel(m) then
+                local yieldTo = tonumber(m:GetAttribute("KaisenYield"))
+                if yieldTo == LocalPlayer.UserId then
+                    local kid = m:GetAttribute("Kaisen")
+                    local mr = getEntityRoot(m)
+                    if mr and (mr.Position - hrp.Position).Magnitude > 12 then
+                        moveToCFrame(hrp, CFrame.new(mr.Position + Vector3.new(0, 2, 0)))
+                    end
+                    if kid and Runtime.Remotes.KaisenTalk and (now - (g.LastActionAt or 0) >= 1.2) then
+                        g.LastActionAt = now
+                        task.spawn(function()
+                            pcall(function() Runtime.Remotes.KaisenTalk:InvokeServer("spare", kid) end)
+                        end)
+                    end
+                    return true
+                end
+                local aggro = tonumber(m:GetAttribute("KaisenAggro"))
+                if aggro == LocalPlayer.UserId or m:GetAttribute("KaisenState") == "fight" then
+                    local mr = getEntityRoot(m)
+                    if mr then
+                        moveToCFrame(hrp, getCombatCFrame(mr, Config.FarmOffsetMode, Config.FarmDistance, m))
+                        performAttackCycle(m)
+                        return true
+                    end
+                end
+            end
+        end
+    end
+
+    if g.BusyTalk then
+        return true
+    end
+
+    local hasMarker = false
+    if MissionMarkers and type(MissionMarkers.State) == "function" then
+        local okSt, st = pcall(MissionMarkers.State)
+        hasMarker = okSt and type(st) == "table" and st.on == true
+    end
+    local phoneState = LocalPlayer:GetAttribute("PhoneState")
+    local missionCall = LocalPlayer:GetAttribute("MissionCall")
+    if (promo and promo.Assessing == true) or phoneState == "job" or missionCall ~= nil or LocalPlayer:GetAttribute("MissionCover") == true or hasMarker then
+        if stepMissions(char, hrp) then
+            return true
+        end
+    end
+
+    local retryIn = promo and (tonumber(promo.RetryIn) or 0) or 0
+    if promo and promo.Ready == true and retryIn <= 0 then
+        if PhoneRemote and phoneState ~= "waiting" and phoneState ~= "job" and (now - (g.LastPhoneAt or 0) >= 2.6) then
+            g.LastPhoneAt = now
+            pcall(function() PhoneRemote:FireServer("In") end)
+        end
+        local gojo = Runtime.findGojoEntity()
+        if gojo then
+            local gr = getEntityRoot(gojo)
+            if gr and (gr.Position - hrp.Position).Magnitude > 10 then
+                moveToCFrame(hrp, CFrame.new(gr.Position + Vector3.new(0, 3, 0)))
+            end
+            if now - (g.LastGuideAt or 0) >= 4.0 then
+                g.LastGuideAt = now
+                local pr = gojo:FindFirstChildWhichIsA("ProximityPrompt", true)
+                if pr and pr.Enabled then
+                    safeFirePrompt(pr)
+                elseif Runtime.Remotes.Guide then
+                    pcall(function() Runtime.Remotes.Guide:FireServer("gojo") end)
+                end
+            end
+        end
+        return true
+    end
+
+    if promo and promo.Special == true and not promo.SpecialDone then
+        if Runtime.stepBoss(char, hrp) then
+            return true
+        end
+        local sgTarget = getNearestHostile(math.huge, false, "All Hostiles")
+        if sgTarget then
+            local r = getEntityRoot(sgTarget)
+            if r and not isInSafeZone(r.Position) then
+                moveToCFrame(hrp, getCombatCFrame(r, Config.FarmOffsetMode, Config.FarmDistance, sgTarget))
+                performAttackCycle(sgTarget)
+                return true
+            end
+        end
+    end
+
+    if promo and promo.Full == true and not promo.Barred and not promo.Ready and retryIn <= 0 and Runtime.Remotes.KaisenTalk then
+        local vouchWho = nil
+        if HttpService then
+            local gn = LocalPlayer:GetAttribute("GuideNext")
+            if type(gn) == "string" and gn ~= "" then
+                local okG, decG = pcall(function() return HttpService:JSONDecode(gn) end)
+                if okG and type(decG) == "table" and decG.step == "vouchwho" and type(decG.name) == "string" then
+                    vouchWho = string.lower(decG.name)
+                end
+            end
+        end
+        local minRank = Runtime.gradeRank(promo.Min)
+        local needHead = (promo.Head == true and promo.HeadOk ~= true)
+        local bestNpc, bestId, bestPos, bestScore = nil, nil, nil, -math.huge
+        if entities then
+            for _, m in ipairs(entities:GetChildren()) do
+                local kid = m:GetAttribute("Kaisen")
+                if kid ~= nil and not isDeadModel(m) and m:GetAttribute("KaisenState") ~= "fight" then
+                    local sid = tostring(kid)
+                    if now >= (g.NpcCooldowns[sid] or 0) then
+                        local r = getEntityRoot(m)
+                        if r then
+                            local kGrade = Runtime.gradeRank(m:GetAttribute("KaisenGrade"))
+                            local kTitle = string.lower(tostring(m:GetAttribute("KaisenTitle") or ""))
+                            local kName = string.lower(tostring(m:GetAttribute("KaisenName") or m.Name))
+                            local isHeadOrInst = string.find(kTitle, "instructor", 1, true) or string.find(kTitle, "head", 1, true) or string.find(sid, "Instructor", 1, true)
+                            if kGrade >= minRank or isHeadOrInst then
+                                local dist = (r.Position - hrp.Position).Magnitude
+                                local sc = -dist * 0.02 + kGrade * 12
+                                if vouchWho and string.find(kName, vouchWho, 1, true) then
+                                    sc = sc + 250
+                                end
+                                if needHead and isHeadOrInst then
+                                    sc = sc + 160
+                                end
+                                if sc > bestScore then
+                                    bestScore = sc
+                                    bestNpc = m
+                                    bestId = kid
+                                    bestPos = r.Position
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        if bestNpc and bestId and bestPos then
+            if (bestPos - hrp.Position).Magnitude > 8 then
+                moveToCFrame(hrp, CFrame.new(bestPos + Vector3.new(0, 2.5, 0)))
+                return true
+            end
+            g.BusyTalk = true
+            g.TalkStartedAt = now
+            g.NpcCooldowns[tostring(bestId)] = now + 90
+            task.spawn(function()
+                pcall(function()
+                    local res = Runtime.Remotes.KaisenTalk:InvokeServer("greet", bestId)
+                    local tries = 0
+                    while Running and Config.AutoGradeSorcerer and type(res) == "table" and tries < 6 do
+                        tries = tries + 1
+                        local ch = Runtime.pickKaisenVouchOption(res.choices)
+                        if not ch then break end
+                        task.wait(0.18)
+                        if ch.Option ~= nil then
+                            res = Runtime.Remotes.KaisenTalk:InvokeServer("option", bestId, tostring(ch.Option))
+                        elseif ch.Verb then
+                            res = Runtime.Remotes.KaisenTalk:InvokeServer(tostring(ch.Verb), bestId)
+                        else
+                            break
+                        end
+                    end
+                    pcall(function() Runtime.Remotes.KaisenTalk:InvokeServer("bye", bestId) end)
+                end)
+                g.BusyTalk = false
+            end)
+            return true
+        end
+        if (now - (g.PatrolAt or 0)) >= 2.6 then
+            g.PatrolAt = now
+            Runtime.stepPatrol(hrp)
+        end
+        return true
+    end
+
+    if stepMissions(char, hrp) then
+        return true
+    end
+
+    local enemy = getNearestHostile(math.huge, false, "All Curses") or getNearestHostile(math.huge, false, "All Hostiles")
+    if enemy then
+        local eRoot = getEntityRoot(enemy)
+        if eRoot and not isInSafeZone(eRoot.Position) then
+            moveToCFrame(hrp, getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance, enemy))
+            performAttackCycle(enemy)
+            return true
+        end
+    end
+    Runtime.stepPatrol(hrp)
+    return true
+end
+
+function Runtime.stepGradeKiller(char, hrp)
+    local now = os.clock()
+    local info = Runtime.pollGradeInfo()
+    local promo = type(info) == "table" and info.Promo or nil
+    local g = Runtime.Grade
+
+    local cTarget = Runtime.findContractTarget()
+    if cTarget then
+        local tRoot = getEntityRoot(cTarget)
+        if tRoot then
+            moveToCFrame(hrp, getCombatCFrame(tRoot, Config.FarmOffsetMode, Config.FarmDistance, cTarget))
+            if cTarget:GetAttribute("KnockedDown") == true and (tRoot.Position - hrp.Position).Magnitude <= 9 then
+                releaseChargeIfActive()
+                fireInput("Execute", true, {})
+                task.delay(0.08, function() fireInput("Execute", false, {}) end)
+            else
+                performAttackCycle(cTarget)
+            end
+            return true
+        end
+    elseif Runtime.Contract.Pos and (Runtime.Contract.Pos - hrp.Position).Magnitude > 18 and (Runtime.Contract.State == "searching" or Runtime.Contract.State == "found" or Runtime.Contract.State == "hunting") then
+        moveToCFrame(hrp, CFrame.new(Runtime.Contract.Pos + Vector3.new(0, 4, 0)))
+        return true
+    end
+
+    local trial = g.Trial
+    if type(trial) == "table" and type(trial.Pin) == "table" and #trial.Pin >= 3 then
+        local pinPos = Vector3.new(tonumber(trial.Pin[1]) or 0, tonumber(trial.Pin[2]) or 0, tonumber(trial.Pin[3]) or 0)
+        if (pinPos - hrp.Position).Magnitude > 22 then
+            moveToCFrame(hrp, CFrame.new(pinPos + Vector3.new(0, 4, 0)))
+            return true
+        end
+        local trialEnemy, trialDist = getNearestHostile(95, false, "All Hostiles")
+        if trialEnemy and trialDist <= 95 then
+            local tRoot = getEntityRoot(trialEnemy)
+            if tRoot and not isInSafeZone(tRoot.Position) then
+                moveToCFrame(hrp, getCombatCFrame(tRoot, Config.FarmOffsetMode, Config.FarmDistance, trialEnemy))
+                performAttackCycle(trialEnemy)
+                return true
+            end
+        end
+    end
+
+    local uw = g.Underworld
+    if type(uw) == "table" then
+        local uwEnemy = nil
+        local entities = getEntitiesFolder()
+        if type(uw.PinKaisen) == "string" and entities then
+            for _, m in ipairs(entities:GetChildren()) do
+                if tostring(m:GetAttribute("Kaisen") or "") == uw.PinKaisen and not isDeadModel(m) then
+                    uwEnemy = m
+                    break
+                end
+            end
+        end
+        if uwEnemy then
+            local ur = getEntityRoot(uwEnemy)
+            if ur then
+                if uwEnemy:GetAttribute("KaisenState") == "fight" or uwEnemy:GetAttribute("KaisenAggro") == LocalPlayer.UserId or uwEnemy:GetAttribute("HostileNPC") ~= nil then
+                    moveToCFrame(hrp, getCombatCFrame(ur, Config.FarmOffsetMode, Config.FarmDistance, uwEnemy))
+                    performAttackCycle(uwEnemy)
+                    return true
+                elseif (ur.Position - hrp.Position).Magnitude > 10 then
+                    moveToCFrame(hrp, CFrame.new(ur.Position + Vector3.new(0, 3, 0)))
+                    return true
+                end
+            end
+        elseif type(uw.Pin) == "table" and #uw.Pin >= 3 then
+            local uwPos = Vector3.new(tonumber(uw.Pin[1]) or 0, tonumber(uw.Pin[2]) or 0, tonumber(uw.Pin[3]) or 0)
+            if (uwPos - hrp.Position).Magnitude > 18 then
+                moveToCFrame(hrp, CFrame.new(uwPos + Vector3.new(0, 4, 0)))
+                return true
+            end
+        end
+    end
+
+    if Runtime.Remotes.Contracts and (now - Runtime.Contract.LastActionAt >= 2.0) then
+        Runtime.Contract.LastActionAt = now
+        pcall(function()
+            if Runtime.Contract.State == "result" then
+                Runtime.Remotes.Contracts:FireServer("Ack")
+                Runtime.Contract.State = "off"
+                Runtime.Contract.Target = nil
+                Runtime.Contract.Pos = nil
+            elseif Runtime.Contract.State == "off" or Runtime.Contract.State == nil then
+                Runtime.Remotes.Contracts:FireServer("Take")
+            end
+        end)
+    end
+
+    if Runtime.Remotes.Standing and (now - (g.LastStandAt or 0) >= 4.2) then
+        local needWork = (info and info.Job == "freelance") or (promo and promo.Route == "contract" and promo.Full == true)
+        if needWork and not uw then
+            g.LastStandAt = now
+            pcall(function() Runtime.Remotes.Standing:FireServer("Work") end)
+        end
+    end
+
+    local filter = (promo and promo.Full == true) and "All Curses" or "All Hostiles"
+    local curse = getNearestHostile(math.huge, false, filter) or getNearestHostile(math.huge, false, "All Hostiles")
+    if curse then
+        local cRoot = getEntityRoot(curse)
+        if cRoot and not isInSafeZone(cRoot.Position) then
+            moveToCFrame(hrp, getCombatCFrame(cRoot, Config.FarmOffsetMode, Config.FarmDistance, curse))
+            performAttackCycle(curse)
+            return true
+        end
+    end
+
+    Runtime.stepPatrol(hrp)
+    return true
+end
+
+function Runtime.triggerTenShadowEvade(mode, duration, hazardPos, hazardDir)
+    local myChar, myRoot = getMyChar()
+    if not myChar or not myRoot then return end
+    local dur = math.clamp(tonumber(duration) or 0.45, 0.25, 0.95)
+    local now = os.clock()
+    local target = Runtime.Combat.ActiveTarget
+    local tRoot = (target and target.Parent) and getEntityRoot(target) or nil
+    local anchor = tRoot and tRoot.Position or myRoot.Position
+    local evadePos = anchor + Vector3.new(0, 19, 0)
+    if mode == "lateral" then
+        local fwd = (typeof(hazardDir) == "Vector3" and hazardDir.Magnitude > 0.1) and Vector3.new(hazardDir.X, 0, hazardDir.Z) or (tRoot and Vector3.new(tRoot.CFrame.LookVector.X, 0, tRoot.CFrame.LookVector.Z) or Vector3.new(0, 0, -1))
+        if fwd.Magnitude < 0.05 then fwd = Vector3.new(0, 0, -1) else fwd = fwd.Unit end
+        local side = fwd:Cross(Vector3.new(0, 1, 0))
+        if side.Magnitude < 0.05 then side = Vector3.new(1, 0, 0) else side = side.Unit end
+        local sign = ((math.floor(now * 2) % 2) == 0) and 1 or -1
+        local base = (typeof(hazardPos) == "Vector3") and hazardPos or anchor
+        evadePos = base + side * (18 * sign) + Vector3.new(0, 10, 0)
+    end
+    local delta = evadePos - anchor
+    local flat = Vector3.new(delta.X, 0, delta.Z)
+    if flat.Magnitude > 36 then
+        flat = flat.Unit * 36
+    end
+    evadePos = anchor + Vector3.new(flat.X, math.clamp(delta.Y, 6, 20), flat.Z)
+    Runtime.TenShadow.EvadePos = evadePos
+    Runtime.TenShadow.EvadeUntil = math.max(Runtime.TenShadow.EvadeUntil or 0, now + dur)
+end
+
+function Runtime.handleTenShadowVisualPacket(visual, props, myChar, myRoot)
+    if LocalPlayer:GetAttribute("ShadowRitual") == nil and LocalPlayer:GetAttribute("CaughtRitual") == nil then
+        return
+    end
+    local idx = props.Index
+    if not idx then return end
+    local at = props.At or props.Origin or (typeof(props.Character) == "Instance" and getEntityRoot(props.Character) and getEntityRoot(props.Character).Position)
+    if typeof(at) == "Vector3" and (at - myRoot.Position).Magnitude > 65 then
+        return
+    end
+    if Runtime.Visuals.Shadows and visual == Runtime.Visuals.Shadows then
+        if idx == "Drop" or idx == "Stomp" or idx == "Quake" or idx == "Erupt" or idx == "Burrow" or idx == "BurrowRun" or idx == "Telegraph" or idx == "Crush" or idx == "Devour" then
+            Runtime.triggerTenShadowEvade("vertical", 0.52, at, props.Direction)
+        elseif idx == "Spray" or idx == "Chase" or idx == "Lane" or idx == "Zone" or idx == "Slice" or idx == "Launch" then
+            Runtime.triggerTenShadowEvade("lateral", 0.48, at, props.Direction)
+        end
+    elseif Runtime.Visuals.PiercingOx and visual == Runtime.Visuals.PiercingOx then
+        if idx == "Charge" or idx == "Lane" then
+            Runtime.triggerTenShadowEvade("lateral", 0.62, at, props.Direction)
+        end
+    elseif Runtime.Visuals.Nue and visual == Runtime.Visuals.Nue then
+        if idx == "Catch" or idx == "Sky" or idx == "Gust" then
+            Runtime.triggerTenShadowEvade("lateral", 0.50, at, props.Direction)
+        end
+    elseif Runtime.Visuals.Toad and visual == Runtime.Visuals.Toad then
+        if idx == "Lash" or idx == "Snap" then
+            Runtime.triggerTenShadowEvade("lateral", 0.42, at, props.Direction)
+        end
+    elseif Runtime.Visuals.RoundDeer and visual == Runtime.Visuals.RoundDeer then
+        if idx == "Sweep" or idx == "Crack" then
+            Runtime.triggerTenShadowEvade("vertical", 0.46, at, props.Direction)
+        end
+    elseif Runtime.Visuals.Mahoraga and visual == Runtime.Visuals.Mahoraga then
+        if idx == "Begin" or idx == "Slash" or idx == "Draw" then
+            Runtime.triggerTenShadowEvade("vertical", 0.48, at, props.Direction)
+        end
+    end
+end
+
+function Runtime.findRitualTarget(char, hrp, ritualName)
+    local rLow = string.lower(tostring(ritualName or ""))
+    local isRabbits = string.find(rLow, "rabbit", 1, true) ~= nil
+    local best, bestScore = nil, -math.huge
+    local containers = {}
+    local ents = getEntitiesFolder()
+    if ents then table.insert(containers, ents) end
+    local ts = Workspace:FindFirstChild("TenShadows")
+    if ts then table.insert(containers, ts) end
+    for _, folder in ipairs(containers) do
+        for _, m in ipairs(folder:GetChildren()) do
+            if m:IsA("Model") and m ~= char and not isDeadModel(m) and not isCivilian(m) then
+                local summonOf = m:GetAttribute("SummonOf")
+                local isRit = m:GetAttribute("Faction") == "Ritual" or m:GetAttribute("Prime") ~= nil
+                if isRit or (summonOf ~= LocalPlayer.UserId and rLow ~= "" and string.find(string.lower(getDisplayName(m) .. " " .. m.Name), rLow, 1, true)) then
+                    local mr = getEntityRoot(m)
+                    if mr then
+                        local d = (mr.Position - hrp.Position).Magnitude
+                        if d <= 220 then
+                            local sc = -d
+                            if m:GetAttribute("Faction") == "Ritual" then sc = sc + 300 end
+                            if rLow ~= "" and string.find(string.lower(getDisplayName(m) .. " " .. m.Name), rLow, 1, true) then sc = sc + 200 end
+                            if isRabbits then
+                                if m:GetAttribute("Prime") == true or string.find(string.lower(m.Name), "prime", 1, true) then
+                                    sc = sc + 1500
+                                end
+                                local mHum = m:FindFirstChildOfClass("Humanoid")
+                                if mHum and mHum.MaxHealth >= 80 then
+                                    sc = sc + 800
+                                end
+                            end
+                            if sc > bestScore then
+                                bestScore = sc
+                                best = m
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+function Runtime.stepTenShadow(char, hrp)
+    local now = os.clock()
+    local ritualName = LocalPlayer:GetAttribute("ShadowRitual") or LocalPlayer:GetAttribute("CaughtRitual")
+    local target = Runtime.findRitualTarget(char, hrp, ritualName)
+
+    if target then
+        local tRoot = getEntityRoot(target)
+        if not tRoot then return true end
+
+        local anim = getEntityAnimator(target)
+        if anim then
+            for _, tr in ipairs(anim:GetPlayingAnimationTracks()) do
+                if tr.IsPlaying and tr.Animation then
+                    local nLow = string.lower(tr.Animation.Name or "")
+                    if string.find(nLow, "leap", 1, true)
+                        or string.find(nLow, "barge", 1, true)
+                        or string.find(nLow, "spray", 1, true)
+                        or string.find(nLow, "quake", 1, true)
+                        or string.find(nLow, "erupt", 1, true)
+                        or string.find(nLow, "charge", 1, true)
+                        or string.find(nLow, "dive", 1, true)
+                        or string.find(nLow, "stomp", 1, true)
+                        or string.find(nLow, "grab", 1, true)
+                        or string.find(nLow, "crush", 1, true)
+                        or string.find(nLow, "sweep", 1, true)
+                    then
+                        local rem = (tr.Length and tr.Length > 0) and (tr.Length - tr.TimePosition) or 0.45
+                        if tr.TimePosition <= 0.45 or rem > 0.1 then
+                            Runtime.triggerTenShadowEvade("vertical", math.clamp(rem, 0.35, 0.65), tRoot.Position, tRoot.CFrame.LookVector)
+                        end
+                        break
+                    end
+                end
+            end
+        end
+
+        if now < (Runtime.TenShadow.EvadeUntil or 0) and typeof(Runtime.TenShadow.EvadePos) == "Vector3" then
+            local anc = tRoot.Position
+            local raw = Runtime.TenShadow.EvadePos
+            local delta = raw - anc
+            local flat = Vector3.new(delta.X, 0, delta.Z)
+            if flat.Magnitude > 38 then flat = flat.Unit * 38 end
+            local safePos = anc + Vector3.new(flat.X, math.clamp(delta.Y, 6, 20), flat.Z)
+            moveToCFrame(hrp, CFrame.lookAt(safePos, anc))
+            return true
+        end
+
+        moveToCFrame(hrp, getCombatCFrame(tRoot, "Behind", math.min(Config.FarmDistance or 5, 4.8), target))
+        performAttackCycle(target)
+        return true
+    end
+
+    if type(ritualName) == "string" then
+        return true
+    end
+
+    if isInSafeZone(hrp.Position) then
+        local safeSpot = Vector3.new(-1420, 65, 810)
+        if not isInSafeZone(safeSpot) then
+            moveToCFrame(hrp, CFrame.new(safeSpot))
+            return true
+        end
+    end
+
+    local tamedStr = "," .. tostring(LocalPlayer:GetAttribute("TamedShadows") or "") .. ","
+    local tsTools = {}
+    local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+    for _, pool in ipairs({ backpack, char }) do
+        if pool then
+            for _, t in ipairs(pool:GetChildren()) do
+                if t:IsA("Tool") and t:GetAttribute("WeaponClass") == "Ten Shadows" and Runtime.TenShadow.Set[t.Name] then
+                    tsTools[t.Name] = t
+                end
+            end
+        end
+    end
+
+    local chosenTool = nil
+    local sel = Config.SelectedShikigami
+    if type(sel) == "string" and sel ~= "Auto Next" and sel ~= "" then
+        local cand = tsTools[sel]
+        if cand and (sel == "Mahoraga" or not string.find(tamedStr, "," .. sel .. ",", 1, true)) then
+            chosenTool = cand
+        end
+    end
+    if not chosenTool then
+        for _, name in ipairs(Runtime.TenShadow.Order) do
+            local cand = tsTools[name]
+            if cand and (name == "Mahoraga" or not string.find(tamedStr, "," .. name .. ",", 1, true)) then
+                chosenTool = cand
+                break
+            end
+        end
+    end
+
+    if chosenTool and (now - (Runtime.TenShadow.LastSummonAt or 0) >= 0.55) then
+        local srvNow = Workspace:GetServerTimeNow()
+        local noSpace = string.gsub(chosenTool.Name, "%s", "")
+        local deadVal = LocalPlayer:GetAttribute("ShadowDead_" .. noSpace) or char:GetAttribute("ShadowDead_" .. noSpace)
+        local isDead = deadVal == true or (type(deadVal) == "number" and deadVal > srvNow)
+        local cdVal = LocalPlayer:GetAttribute(noSpace .. "Cooldown") or char:GetAttribute(noSpace .. "Cooldown")
+        local onCd = cdVal == true or (type(cdVal) == "number" and cdVal > srvNow)
+        if not isDead and not onCd then
+            Runtime.TenShadow.LastSummonAt = now
+            fireInput("Aim", true, hrp.Position + hrp.CFrame.LookVector * 20)
+            fireInput("Ability", true, chosenTool)
+            task.delay(0.05, function()
+                if Running then
+                    fireInput("Ability", false, chosenTool)
+                end
+            end)
+        end
+    end
+
+    return true
+end
+
 trackThread(task.spawn(function()
     while Running do
         local char, hrp = getMyChar()
@@ -4935,12 +5729,27 @@ trackThread(task.spawn(function()
                 Runtime.Raid.LastLeaveAt = 0
             end
         end
-        if char and not Runtime.Combat.Evading and (Config.AutoRaid or Config.AutoBoss or Config.AutoJob or Config.AutoQuest or Config.AutoFarmHostiles) then
+        if char and not Runtime.Combat.Evading and (Config.AutoRaid or Config.AutoTenShadow or Config.AutoGradeSorcerer or Config.AutoGradeKiller or Config.AutoBoss or Config.AutoJob or Config.AutoQuest or Config.AutoFarmHostiles) then
             if os.clock() >= (Runtime.Clash.BusyUntil or 0) and LocalPlayer:GetAttribute("InVeilChant") ~= true and LocalPlayer:GetAttribute("InMenu") ~= true and LocalPlayer:GetAttribute("InCutscene") ~= true then
                 local handled = false
 
                 if Config.AutoRaid then
                     local ok, res = pcall(Runtime.stepRaid, char, hrp)
+                    if ok and res then handled = true end
+                end
+
+                if not handled and Config.AutoTenShadow then
+                    local ok, res = pcall(Runtime.stepTenShadow, char, hrp)
+                    if ok and res then handled = true end
+                end
+
+                if not handled and Config.AutoGradeSorcerer then
+                    local ok, res = pcall(Runtime.stepGradeSorcerer, char, hrp)
+                    if ok and res then handled = true end
+                end
+
+                if not handled and Config.AutoGradeKiller then
+                    local ok, res = pcall(Runtime.stepGradeKiller, char, hrp)
                     if ok and res then handled = true end
                 end
 
@@ -4982,7 +5791,7 @@ trackThread(task.spawn(function()
                 end
             end
         end
-        task.wait(0.08)
+        task.wait(0.03)
     end
 end))
 
@@ -5421,7 +6230,7 @@ task.delay(0.35, Runtime.syncWindUIChrome)
 task.delay(1.1, Runtime.syncWindUIChrome)
 
 local function syncChargeOnAutomationOff()
-    if not (Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest) then
+    if not (Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest or Config.AutoGradeSorcerer or Config.AutoGradeKiller or Config.AutoTenShadow) then
         Runtime.Combat.ActiveTarget = nil
         Runtime.Combat.ChargeUntil = 0
         releaseChargeIfActive()
@@ -5464,6 +6273,63 @@ Runtime.UI.JobSec:Toggle({
         Runtime.saveConfig()
     end,
 })
+
+Runtime.UI.GradeSec = Runtime.UI.FarmTab:Section({ Title = "Grade", Opened = true })
+Runtime.UI.SorcererGradeToggle = Runtime.UI.GradeSec:Toggle({
+    Title = "Jujutsu Sorcerer",
+    Value = Config.AutoGradeSorcerer,
+    Callback = function(v)
+        Config.AutoGradeSorcerer = v
+        if v and Config.AutoGradeKiller then
+            Config.AutoGradeKiller = false
+            if Runtime.UI.KillerGradeToggle and Runtime.UI.KillerGradeToggle.Set then
+                pcall(function() Runtime.UI.KillerGradeToggle:Set(false) end)
+            end
+        end
+        syncChargeOnAutomationOff()
+        Runtime.saveConfig()
+    end,
+})
+Runtime.UI.KillerGradeToggle = Runtime.UI.GradeSec:Toggle({
+    Title = "Killer Sorcerer",
+    Value = Config.AutoGradeKiller,
+    Callback = function(v)
+        Config.AutoGradeKiller = v
+        if v and Config.AutoGradeSorcerer then
+            Config.AutoGradeSorcerer = false
+            if Runtime.UI.SorcererGradeToggle and Runtime.UI.SorcererGradeToggle.Set then
+                pcall(function() Runtime.UI.SorcererGradeToggle:Set(false) end)
+            end
+        end
+        syncChargeOnAutomationOff()
+        Runtime.saveConfig()
+    end,
+})
+
+Runtime.UI.TenShadowSec = Runtime.UI.FarmTab:Section({ Title = "Ten Shadow", Opened = true })
+Runtime.UI.TenShadowSec:Toggle({
+    Title = "Ten Shadow",
+    Value = Config.AutoTenShadow,
+    Callback = function(v)
+        Config.AutoTenShadow = v
+        syncChargeOnAutomationOff()
+        Runtime.saveConfig()
+    end,
+})
+do
+    local tsList = { "Auto Next", "Toad", "Rabbit Escape", "Nue", "Great Serpent", "Piercing Ox", "Round Deer", "Max Elephant", "Mahoraga" }
+    Config.SelectedShikigami = Runtime.ensureValidOption(tsList, Config.SelectedShikigami, "Auto Next")
+    Runtime.registerDropdown(Runtime.UI.TenShadowSec:Dropdown({
+        Title = "Target Shikigami",
+        Values = tsList,
+        Value = Config.SelectedShikigami,
+        Multi = false,
+        Callback = function(v)
+            Config.SelectedShikigami = Runtime.pickSingleValue(v, "Auto Next")
+            Runtime.saveConfig()
+        end,
+    }))
+end
 
 Runtime.UI.FarmTab:Divider()
 
