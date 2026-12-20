@@ -1,6 +1,3 @@
--- ZeroSnow | Calamity Script Hub (WindUI Edition)
--- Optimized for DeltaX (Mobile/PC) & Universal Luau Executors
-
 local _env = (type(getgenv) == "function" and getgenv()) or _G
 if _env.ZeroSnowUnload then
     pcall(_env.ZeroSnowUnload)
@@ -8,9 +5,6 @@ if _env.ZeroSnowUnload then
     task.wait(0.15)
 end
 
---==================================================
--- SERVICES & SAFE REFS
---==================================================
 local function safeService(name)
     local ok, svc = pcall(game.GetService, game, name)
     if not ok or not svc then return nil end
@@ -36,12 +30,9 @@ local StatsService = safeService("Stats")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 15)
 
---==================================================
--- ICON CONFIG (Embedded 128x128 Transparent PNG + Optional Asset ID)
---==================================================
 local MENU_TITLE = "ZeroSnow"
 local MENU_VERSION = "v1.0.0"
-local CUSTOM_ASSET_ID = "" -- Optional: set "rbxassetid://YOUR_ID" to override embedded PNG
+local CUSTOM_ASSET_ID = ""
 
 local ICON_B64 = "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"
 
@@ -164,9 +155,6 @@ end
 
 local MENU_ICON, IS_CUSTOM_IMAGE = resolveMenuIcon()
 
---==================================================
--- LOAD WINDUI
---==================================================
 local WindUI
 do
     local ok, res = pcall(function()
@@ -195,9 +183,6 @@ pcall(function()
     WindUI:SetTheme("ZeroSnow")
 end)
 
---==================================================
--- GAME MODULES & REMOTES (SAFE REQUIRE)
---==================================================
 local function safeReq(inst)
     if not inst then return nil end
     local ok, mod = pcall(require, inst)
@@ -284,9 +269,41 @@ local MissionActionRemote = RemotesFolder and RemotesFolder:FindFirstChild("Miss
 local StoryActRemote = RemotesFolder and RemotesFolder:FindFirstChild("StoryAct")
 local CurseFeastRemote = RemotesFolder and RemotesFolder:FindFirstChild("CurseFeast")
 
---==================================================
--- BUILD HIT TIMING & ANIMATION CACHE (ALL ENTITIES)
---==================================================
+local Runtime = {
+    Modules = {
+        Journal = TitanFolder and safeReq(TitanFolder:FindFirstChild("Journal")),
+        ChallengeBosses = TitanFolder and safeReq(TitanFolder:FindFirstChild("ChallengeBosses")),
+        BossWhere = TitanFolder and safeReq(TitanFolder:FindFirstChild("BossWhere")),
+        Config = TitanFolder and safeReq(TitanFolder:FindFirstChild("Config")),
+        Regions = TitanFolder and safeReq(TitanFolder:FindFirstChild("Regions")),
+        Bounty = TitanFolder and safeReq(TitanFolder:FindFirstChild("Bounty")),
+        Raids = TitanFolder and safeReq(TitanFolder:FindFirstChild("Raids")),
+    },
+    Remotes = {
+        InvestStat = RemotesFolder and RemotesFolder:FindFirstChild("InvestStat"),
+        Raids = RemotesFolder and RemotesFolder:FindFirstChild("Raids"),
+        BossRoom = RemotesFolder and RemotesFolder:FindFirstChild("BossRoom"),
+        ClashChant = RemotesFolder and RemotesFolder:FindFirstChild("ClashChant"),
+        VeilChant = RemotesFolder and RemotesFolder:FindFirstChild("VeilChant"),
+        Contracts = RemotesFolder and RemotesFolder:FindFirstChild("Contracts"),
+        BountyTake = RemotesFolder and RemotesFolder:FindFirstChild("BountyTake"),
+        PickupEvent = RemotesFolder and RemotesFolder:FindFirstChild("PickupEvent"),
+        CarryBox = RemotesFolder and RemotesFolder:FindFirstChild("CarryBox"),
+        CaseUI = RemotesFolder and RemotesFolder:FindFirstChild("CaseUI"),
+    },
+    BlockAnimIds = {},
+    GuardActiveUntil = setmetatable({}, { __mode = "k" }),
+    NoFog = { Active = false, Bound = false, SavedLighting = nil, SavedAtmos = nil, SavedDOF = nil },
+    Raid = { Lobby = nil, EndedAt = nil, LastActionAt = 0, PatIdx = 1 },
+    Boss = { StatusText = "Scanning bosses...", LastStatusAt = 0, LastPromptAt = 0 },
+    Contract = { State = "off", Target = nil, UserId = nil, Pos = nil, LastActionAt = 0 },
+    Bounty = { LastActionAt = 0, ActiveTargetName = nil },
+    Patrol = { Idx = 1, LastStepAt = 0 },
+    Stats = { LastSpendAt = 0 },
+    Teleport = { List = {}, Labels = {}, ByLabel = {} },
+    UI = {},
+}
+
 local PerfectWindow = (GuardModule and GuardModule.Knobs and GuardModule.Knobs.PerfectWindow) or 0.1
 local HitGuess = (WeaponStats and WeaponStats.K and WeaponStats.K.HitGuess) or 0.33
 local HitAtMap = {}
@@ -465,6 +482,24 @@ do
         registerAnimTree(anims:FindFirstChild("Weapons"))
         registerAnimTree(anims:FindFirstChild("Skills"))
         registerAnimTree(anims:FindFirstChild("Combat") and anims.Combat:FindFirstChild("Finisher"))
+        local combatFolder = anims:FindFirstChild("Combat")
+        if combatFolder and combatFolder:FindFirstChild("Block") then
+            for _, d in ipairs(combatFolder.Block:GetDescendants()) do
+                if d:IsA("Animation") then
+                    local id = string.match(d.AnimationId or "", "%d+")
+                    if id then Runtime.BlockAnimIds[id] = true end
+                end
+            end
+        end
+        local weaponsFolder = anims:FindFirstChild("Weapons")
+        if weaponsFolder then
+            for _, d in ipairs(weaponsFolder:GetDescendants()) do
+                if d:IsA("Animation") and string.find(string.lower(d.Name), "block", 1, true) and not string.find(string.lower(d.Name), "react", 1, true) and not string.find(string.lower(d.Name), "break", 1, true) then
+                    local id = string.match(d.AnimationId or "", "%d+")
+                    if id then Runtime.BlockAnimIds[id] = true end
+                end
+            end
+        end
     end
 
     local models = ReplicatedStorage:FindFirstChild("Models")
@@ -477,9 +512,6 @@ do
     end
 end
 
---==================================================
--- STATE & CLEANUP REGISTRY
---==================================================
 local Running = true
 local Connections = {}
 local Threads = {}
@@ -515,37 +547,54 @@ local LastPromptAt = 0
 local UnloadFn = nil
 
 local Config = {
-    -- Auto Parry (Single-toggle full-range Perfect Block)
     AutoParry = false,
 
-    -- Attack / Combat Assist
     FastAttack = false,
     FastAttackDelay = 0.06,
     AutoCritical = false,
+    AutoGuardBreak = false,
+    AutoClash = false,
     AutoSkillWeave = false,
     AutoAim = true,
     LongAttack = false,
-    LongAttackMode = "Behind", -- "Behind" | "Above" | "Ranged Only"
+    LongAttackMode = "Behind",
     LongAttackRange = 65,
     MagnetDistance = 5.5,
     AutoExecute = false,
     AutoAbsorb = false,
 
-    -- Auto Quest & Farm
     AutoQuest = false,
-    QuestMode = "Both", -- "Both" | "Missions Only" | "Story Only"
+    QuestMode = "Both",
     AutoClockIn = true,
     AutoAnswerCall = true,
     AutoAdvanceDialogue = true,
+    AutoJob = false,
+    JobMode = "Kagemura Contracts",
     AutoFarmHostiles = false,
+    FarmTargetFilter = "All Hostiles",
+    FarmPatrol = true,
     FarmRange = 260,
-    FarmOffsetMode = "Behind", -- "Behind" | "Above"
+    FarmOffsetMode = "Behind",
     FarmDistance = 5.5,
     AutoCollectLoot = false,
-    MoveMode = "Tween", -- "Tween" | "Instant CFrame"
+    AutoLootRange = 180,
+    AutoLootMove = true,
+    MoveMode = "Tween",
     MoveSpeed = 140,
 
-    -- Assist & Visuals
+    AutoRaid = false,
+    SelectedRaid = "Ton Room (ton)",
+    RaidGrade = 1,
+    AutoSkipRaidWait = true,
+    AutoLeaveRaid = true,
+
+    AutoBoss = false,
+    SelectedBoss = "Nearest Alive",
+
+    AutoStats = false,
+    AutoStatTarget = "Strength",
+    AutoStatAmount = 1,
+
     AutoChargeCE = false,
     ChargeBelowPct = 40,
     AutoCursedSense = false,
@@ -553,8 +602,8 @@ local Config = {
     ESP_Players = false,
     ESP_LootAndMission = false,
     ESP_Shrines = false,
+    NoFog = false,
 
-    -- Player & Perf
     WalkSpeedEnabled = false,
     WalkSpeedValue = 28,
     JumpPowerEnabled = false,
@@ -564,6 +613,10 @@ local Config = {
     NoFallStun = false,
     AntiAFK = true,
     LowFXMode = false,
+
+    TeleportCategory = "All Locations",
+    TeleportTarget = "",
+    TeleportMethod = "Instant CFrame",
 }
 
 local function trackConn(conn)
@@ -580,9 +633,6 @@ local function trackThread(t)
     return t
 end
 
---==================================================
--- CORE GAME HELPERS (VERIFIED CALAMITY STRUCTURE)
---==================================================
 local function getMyChar()
     local char = LocalPlayer.Character
     if not char or not char.Parent then return nil, nil, nil end
@@ -665,7 +715,44 @@ local function isOwnOrOwnSummon(myChar, targetChar)
     return false
 end
 
-local function isHostileTarget(myChar, model, allowPlayers)
+function Runtime.isBlocking(model)
+    if not model or not model.Parent then return false end
+    local stamp = Runtime.GuardActiveUntil[model]
+    if stamp and os.clock() < stamp then
+        return true
+    end
+    for _, attr in ipairs({ "Blocking", "IsBlocking", "Guarding", "IsGuarding", "Guard" }) do
+        if model:GetAttribute(attr) == true then
+            return true
+        end
+    end
+    local hum = model:FindFirstChildOfClass("Humanoid")
+    local anim = hum and hum:FindFirstChildOfClass("Animator")
+    if not anim then
+        local ac = model:FindFirstChildOfClass("AnimationController")
+        anim = ac and ac:FindFirstChildOfClass("Animator") or model:FindFirstChildWhichIsA("Animator", true)
+    end
+    if anim then
+        for _, tr in ipairs(anim:GetPlayingAnimationTracks()) do
+            if tr.IsPlaying and tr.Animation then
+                local id = string.match(tr.Animation.AnimationId or "", "%d+")
+                if id and Runtime.BlockAnimIds[id] then
+                    return true
+                end
+                local n = string.lower(tr.Animation.Name or "")
+                if (string.find(n, "block", 1, true) or string.find(n, "guard", 1, true))
+                    and not string.find(n, "break", 1, true)
+                    and not string.find(n, "react", 1, true)
+                then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function isHostileTarget(myChar, model, allowPlayers, filterMode)
     if not model or model == myChar or not model.Parent then return false end
     local hum = model:FindFirstChildOfClass("Humanoid")
     local root = getEntityRoot(model)
@@ -676,21 +763,37 @@ local function isHostileTarget(myChar, model, allowPlayers)
 
     local plr = Players:GetPlayerFromCharacter(model)
     if plr then
+        if filterMode == "Bosses Only" or filterMode == "Curses Only" or filterMode == "Curse Users & NPCs" then
+            return false
+        end
         return allowPlayers == true
     end
 
-    -- Check NPC hostility/faction
-    if model:GetAttribute("Boss") ~= nil or model:GetAttribute("BossId") ~= nil then
-        return true
-    end
-    if model:GetAttribute("CurseKind") ~= nil or model:GetAttribute("CurseGrade") ~= nil or model:GetAttribute("Vengeful") ~= nil or model:GetAttribute("Curse") ~= nil then
-        return true
-    end
+    local isBoss = model:GetAttribute("Boss") ~= nil
+        or model:GetAttribute("BossId") ~= nil
+        or model:GetAttribute("ChallengeBoss") ~= nil
     local faction = model:GetAttribute("Faction")
-    if faction == "Curse" or faction == "CurseUser" or faction == "Ritual" then
-        return true
+    local isCurse = model:GetAttribute("CurseKind") ~= nil
+        or model:GetAttribute("CurseGrade") ~= nil
+        or model:GetAttribute("Vengeful") ~= nil
+        or model:GetAttribute("Curse") ~= nil
+        or faction == "Curse"
+    local isCurseUserOrNPC = faction == "CurseUser"
+        or faction == "Ritual"
+        or tonumber(model:GetAttribute("KaisenAggro")) == LocalPlayer.UserId
+        or model:GetAttribute("KaisenState") == "fight"
+        or model:GetAttribute("HostileNPC") ~= nil
+        or CollectionService:HasTag(model, "ContractStandIn")
+
+    if filterMode == "Bosses Only" then
+        return isBoss
+    elseif filterMode == "Curses Only" then
+        return isCurse
+    elseif filterMode == "Curse Users & NPCs" then
+        return isCurseUserOrNPC or (not isCurse and isBoss)
     end
-    if tonumber(model:GetAttribute("KaisenAggro")) == LocalPlayer.UserId or model:GetAttribute("KaisenState") == "fight" then
+
+    if isBoss or isCurse or isCurseUserOrNPC then
         return true
     end
     if Factions and type(Factions.Hostile) == "function" then
@@ -797,7 +900,7 @@ local function getEntitiesFolder()
     return world and world:FindFirstChild("Entities")
 end
 
-local function getNearestHostile(maxDist, includePlayers)
+local function getNearestHostile(maxDist, includePlayers, filterMode)
     local char, hrp = getMyChar()
     if not char then return nil, math.huge end
 
@@ -805,7 +908,23 @@ local function getNearestHostile(maxDist, includePlayers)
     local entities = getEntitiesFolder()
     if entities then
         for _, model in ipairs(entities:GetChildren()) do
-            if isHostileTarget(char, model, includePlayers) then
+            if isHostileTarget(char, model, includePlayers, filterMode) then
+                local tRoot = getEntityRoot(model)
+                if tRoot then
+                    local d = (tRoot.Position - hrp.Position).Magnitude
+                    if d < bestDist then
+                        bestDist = d
+                        bestModel = model
+                    end
+                end
+            end
+        end
+    end
+
+    local raidArena = Workspace:FindFirstChild("RaidArena")
+    if raidArena then
+        for _, model in ipairs(raidArena:GetDescendants()) do
+            if model:IsA("Model") and isHostileTarget(char, model, false, filterMode) then
                 local tRoot = getEntityRoot(model)
                 if tRoot then
                     local d = (tRoot.Position - hrp.Position).Magnitude
@@ -821,7 +940,7 @@ local function getNearestHostile(maxDist, includePlayers)
     if includePlayers then
         for _, plr in ipairs(Players:GetPlayers()) do
             local pChar = plr.Character
-            if pChar and isHostileTarget(char, pChar, true) then
+            if pChar and isHostileTarget(char, pChar, true, filterMode) then
                 local tRoot = getEntityRoot(pChar)
                 if tRoot then
                     local d = (tRoot.Position - hrp.Position).Magnitude
@@ -836,9 +955,6 @@ local function getNearestHostile(maxDist, includePlayers)
     return bestModel, bestDist
 end
 
---==================================================
--- AUTO PARRY ENGINE (UNLIMITED RANGE + ALL ENTITIES + M1 MUTEX)
---==================================================
 local function getNetworkRTT()
     if StatsService then
         local ok, ms = pcall(function()
@@ -948,7 +1064,6 @@ local function executeParryBlock()
         return
     end
 
-    -- Active fresh PerfectWindow is already open on this exact beat
     if ParryState.Blocking and (now - ParryState.BlockStartedAt) <= 0.045 then
         ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, now + 0.12)
         return
@@ -1199,10 +1314,9 @@ local function resolveActiveTrackTiming(attacker, fallbackDelay)
     return fallbackDelay, nil, nil, false
 end
 
--- Layer A: Full-Range VisualPacket Telegraph Detection
 if VisualPacket and VisualPacket.OnClientEvent then
     local function handleVisualPacket(packet)
-        if not Running or not Config.AutoParry then return end
+        if not Running then return end
         if type(packet) ~= "table" or type(packet.Props) ~= "table" then return end
 
         local myChar, myRoot = getMyChar()
@@ -1211,9 +1325,16 @@ if VisualPacket and VisualPacket.OnClientEvent then
         local visual = packet.Visual
         local props = packet.Props
 
-        -- Confirmed Parry / Deflect -> release Block & reset cooldown immediately for counter / multi-hit
         if CombatGuardFXMod and visual == CombatGuardFXMod then
-            if props.Character == myChar and (props.Index == "Perfect" or props.Index == "Deflect" or props.Index == "Turn") then
+            local targetChar = props.Character
+            if typeof(targetChar) == "Instance" and targetChar ~= myChar then
+                if props.Index == "Line" or props.Index == "Hard" or props.Index == "Unbroken" or props.Index == "Still" then
+                    Runtime.GuardActiveUntil[targetChar] = os.clock() + 1.8
+                elseif props.Index == "Break" or props.Index == "Deflect" or props.Index == "Turn" then
+                    Runtime.GuardActiveUntil[targetChar] = nil
+                end
+            end
+            if Config.AutoParry and targetChar == myChar and (props.Index == "Perfect" or props.Index == "Deflect" or props.Index == "Turn") then
                 LastParryAt = 0
                 local curTok = ParryState.BlockToken
                 ParryState.HoldM1Until = os.clock() + 0.025
@@ -1221,6 +1342,8 @@ if VisualPacket and VisualPacket.OnClientEvent then
                     releaseParryBlock(curTok)
                 end)
             end
+            return
+        elseif not Config.AutoParry then
             return
         elseif CombatParryMod and visual == CombatParryMod then
             if props.Character == myChar then
@@ -1237,14 +1360,12 @@ if VisualPacket and VisualPacket.OnClientEvent then
         local attacker = props.Character or props.Attacker
         if typeof(attacker) ~= "Instance" or not attacker:IsA("Model") then return end
 
-        -- Feint Cancel
         if CombatFeintMod and visual == CombatFeintMod then
             FeintStamp[attacker] = os.clock()
             cancelPendingParryForAttacker(attacker)
             return
         end
 
-        -- Ranged Target Warnings & Free-Aim Shots (Bow / Glock / DualPistols / ThrownTool)
         if (BowTargetMod and visual == BowTargetMod) or (GlockTargetMod and visual == GlockTargetMod) then
             if props.Victim == myChar and not props.Cancel then
                 local waitTime = tonumber(props.Time) or 0.35
@@ -1308,7 +1429,6 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        -- Player PvP Weapon Heavies, Gap-Closers & Abilities
         if (RunAttackMod and visual == RunAttackMod) or (GeneralRushMod and visual == GeneralRushMod and props.Index == "Go") or (FrameRushMod and visual == FrameRushMod) then
             if isThreatToMe(attacker, myRoot, props.Face or props.Victim) then
                 enqueueParry(attacker, attacker, 0.20, false)
@@ -1431,7 +1551,6 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        -- Ranged Projectiles & Beams (Unlimited distance via Ray ETA)
         if ShrineDismantleMod and visual == ShrineDismantleMod then
             local origin = props.Origin
             local dir = props.Direction
@@ -1528,7 +1647,6 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        -- Boss Telegraphs (Mahoraga / Ogi / Toji)
         if BossMahoragaMod and visual == BossMahoragaMod then
             local idx = props.Index
             if idx == "Slash" or idx == "Draw" then
@@ -1577,7 +1695,6 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        -- Standard Melee / Glint / Critical Indicators
         if CombatIndicatorMod and visual == CombatIndicatorMod then
             local threat = isThreatToMe(attacker, myRoot, props.Victim)
             if not threat then return end
@@ -1591,7 +1708,6 @@ if VisualPacket and VisualPacket.OnClientEvent then
                 multiHit = isMulti,
             })
 
-            -- If track had not replicated yet on exact packet frame, refine on next frame
             if not activeTrack then
                 task.defer(function()
                     if not Running or not Config.AutoParry or not PendingParry[attacker] then return end
@@ -1626,7 +1742,6 @@ if VisualPacket and VisualPacket.OnClientEvent then
     end))
 end
 
--- Layer B: Event-driven Animator.AnimationPlayed Hook (Humanoid + AnimationController)
 local function clearAnimWaiter(model)
     local w = PendingAnimWaiters[model]
     if w then
@@ -1846,15 +1961,11 @@ trackThread(task.spawn(function()
     end
 end))
 
---==================================================
--- COMBAT ENGINE (FAST INPUT, LONG ATTACK, EXECUTE, ABSORB)
---==================================================
 local function performAttackCycle(forcedTarget)
     local char, hrp, hum = getMyChar()
     if not char then return end
     if char:GetAttribute("KnockedDown") or char:GetAttribute("Carried") then return end
 
-    -- Anti-conflict gate: yield attack before/during active Parry window so M1 and Block never hang
     if shouldPauseAttackForParry() then
         return
     end
@@ -1893,13 +2004,29 @@ local function performAttackCycle(forcedTarget)
                 end
             end
 
-            -- Auto Execute nearby knocked targets
             if Config.AutoExecute and target:GetAttribute("KnockedDown") == true and dist <= 7 then
                 fireInput("Execute", true, {})
                 task.delay(0.08, function()
                     fireInput("Execute", false, {})
                 end)
             end
+        end
+    end
+
+    if target and Config.AutoGuardBreak and Runtime.isBlocking(target) and (now - LastCritAt >= 1.05) and getEarliestParryDelay() > 0.45 then
+        local tRoot = getEntityRoot(target)
+        if tRoot and (tRoot.Position - hrp.Position).Magnitude <= (isRangedWeapon() and 95 or 16) then
+            LastCritAt = now
+            Runtime.GuardActiveUntil[target] = nil
+            if isRangedWeapon() then
+                fireInput("Aim", true, tRoot.Position)
+            end
+            fireInput("M1", false, {})
+            fireInput("Critical", true, {})
+            task.delay(0.06, function()
+                fireInput("Critical", false, {})
+            end)
+            return
         end
     end
 
@@ -1983,7 +2110,6 @@ function ParryState.processEntry(k, entry, now, hrp)
         return
     end
 
-    -- Proactive pre-feint before deadline so M1 never introduces post-deadline delay
     if not entry.preFeinted then
         local preHorizon = 0.052 + math.clamp(ParryState.AvgDt or 0.0167, 0.016, 0.065)
         if now >= entry.fireAt - preHorizon then
@@ -2000,7 +2126,6 @@ function ParryState.processEntry(k, entry, now, hrp)
         end
         if (now - LastParryAt) < 0.058 then
             if ParryState.Blocking and (now - ParryState.BlockStartedAt) <= 0.090 and entry.hitAt <= (ParryState.BlockStartedAt + 0.105) then
-                -- Active PerfectWindow already covers this simultaneous hit
                 PendingParry[k] = nil
             else
                 entry.fireAt = LastParryAt + 0.058
@@ -2109,7 +2234,6 @@ function ParryState.step(frameDt)
             ParryState.AvgDt = ParryState.AvgDt * 0.78 + clampedDt * 0.22
         end
 
-        -- Dynamic anti-hang Block release failsafe
         local maxHold = math.max(0.24, ParryState.getHoldSec() + 0.05)
         if ParryState.Blocking and (now - ParryState.BlockStartedAt >= maxHold) then
             ParryState.BlockToken = ParryState.BlockToken + 1
@@ -2126,7 +2250,6 @@ function ParryState.step(frameDt)
     end)
 end
 
--- PreSimulation step fires before Heartbeat Networker clientFlush (eliminates 1-frame packet lag)
 trackConn(RunService.PreSimulation:Connect(function()
     if not Running or not Config.AutoParry then return end
     ParryState.step(nil)
@@ -2139,12 +2262,10 @@ trackConn(RunService.Heartbeat:Connect(function(dt)
 
     ParryState.step(dt)
 
-    -- Fast Attack loop (respects Parry mutex)
     if Config.FastAttack and not shouldPauseAttackForParry() then
         performAttackCycle(nil)
     end
 
-    -- Player Movement Overrides (lightweight)
     if Config.WalkSpeedEnabled and hum.WalkSpeed ~= Config.WalkSpeedValue then
         hum.WalkSpeed = Config.WalkSpeedValue
     end
@@ -2179,9 +2300,237 @@ trackConn(UserInputService.JumpRequest:Connect(function()
     end
 end))
 
---==================================================
--- AUTO EXECUTE / ABSORB / LOOT / CHARGE / SENSE LOOP
---==================================================
+if Runtime.Remotes.VeilChant and Runtime.Remotes.VeilChant:IsA("RemoteEvent") then
+    trackConn(Runtime.Remotes.VeilChant.OnClientEvent:Connect(function(token, keys, window)
+        if not Running or not Config.AutoClash or keys == nil or token == nil then return end
+        local w = tonumber(window) or 1.2
+        local waitSec = math.clamp(math.max(0.16, w * 0.25), 0.15, math.max(0.17, w - 0.12))
+        task.delay(waitSec, function()
+            if Running and Config.AutoClash and Runtime.Remotes.VeilChant then
+                pcall(function()
+                    Runtime.Remotes.VeilChant:FireServer(token, true)
+                end)
+            end
+        end)
+    end))
+end
+
+if Runtime.Remotes.ClashChant and Runtime.Remotes.ClashChant:IsA("RemoteEvent") then
+    trackConn(Runtime.Remotes.ClashChant.OnClientEvent:Connect(function(token, keys, window)
+        if not Running or not Config.AutoClash or keys == nil or token == nil then return end
+        local w = tonumber(window) or 1.2
+        local code = type(keys) == "table" and table.concat(keys) or tostring(keys)
+        local waitSec = math.clamp(math.max(0.16, w * 0.25), 0.15, math.max(0.17, w - 0.12))
+        task.delay(waitSec, function()
+            if Running and Config.AutoClash and Runtime.Remotes.ClashChant then
+                pcall(function()
+                    Runtime.Remotes.ClashChant:FireServer(token, true, code)
+                end)
+            end
+        end)
+    end))
+end
+
+function Runtime.setNoFog(enable)
+    local nf = Runtime.NoFog
+    nf.Active = enable == true
+    if nf.Active then
+        if not nf.SavedLighting then
+            nf.SavedLighting = {
+                FogEnd = Lighting.FogEnd,
+                FogStart = Lighting.FogStart,
+                LightHold = Lighting:GetAttribute("LightHold"),
+            }
+        end
+        Lighting:SetAttribute("LightHold", true)
+        Lighting.FogStart = 1000000
+        Lighting.FogEnd = 1000000
+        local atmos = Lighting:FindFirstChildOfClass("Atmosphere")
+        if atmos then
+            if not nf.SavedAtmos then
+                nf.SavedAtmos = { Density = atmos.Density, Haze = atmos.Haze, Glare = atmos.Glare, Offset = atmos.Offset }
+            end
+            atmos.Density = 0
+            atmos.Haze = 0
+            atmos.Glare = 0
+        end
+        for _, ef in ipairs(Lighting:GetChildren()) do
+            if ef:IsA("DepthOfFieldEffect") and ef.Name == "WorldFocus" then
+                if nf.SavedDOF == nil then nf.SavedDOF = ef.Enabled end
+                ef.Enabled = false
+            end
+        end
+        if not nf.Bound then
+            nf.Bound = true
+            RunService:BindToRenderStep("ZeroSnowNoFog", Enum.RenderPriority.Last.Value + 1, function()
+                if not Running or not Runtime.NoFog.Active then return end
+                Lighting:SetAttribute("LightHold", true)
+                if Lighting.FogEnd < 900000 then
+                    Lighting.FogStart = 1000000
+                    Lighting.FogEnd = 1000000
+                end
+                local a = Lighting:FindFirstChildOfClass("Atmosphere")
+                if a then
+                    a.Density = 0
+                    a.Haze = 0
+                    a.Glare = 0
+                end
+                local wf = Lighting:FindFirstChild("WorldFocus")
+                if wf and wf:IsA("DepthOfFieldEffect") and wf.Enabled then
+                    wf.Enabled = false
+                end
+            end)
+        end
+    else
+        if nf.Bound then
+            nf.Bound = false
+            pcall(function() RunService:UnbindFromRenderStep("ZeroSnowNoFog") end)
+        end
+        if nf.SavedLighting then
+            pcall(function()
+                Lighting:SetAttribute("LightHold", nf.SavedLighting.LightHold)
+                Lighting.FogStart = nf.SavedLighting.FogStart
+                Lighting.FogEnd = nf.SavedLighting.FogEnd
+            end)
+            nf.SavedLighting = nil
+        end
+        local atmos = Lighting:FindFirstChildOfClass("Atmosphere")
+        if atmos and nf.SavedAtmos then
+            pcall(function()
+                atmos.Density = nf.SavedAtmos.Density
+                atmos.Haze = nf.SavedAtmos.Haze
+                atmos.Glare = nf.SavedAtmos.Glare
+                atmos.Offset = nf.SavedAtmos.Offset
+            end)
+            nf.SavedAtmos = nil
+        end
+        if nf.SavedDOF ~= nil then
+            local wf = Lighting:FindFirstChild("WorldFocus")
+            if wf and wf:IsA("DepthOfFieldEffect") then
+                pcall(function() wf.Enabled = nf.SavedDOF end)
+            end
+            nf.SavedDOF = nil
+        end
+    end
+end
+
+function Runtime.stepAutoStats()
+    if not Config.AutoStats or not Runtime.Remotes.InvestStat then return end
+    local now = os.clock()
+    if now - Runtime.Stats.LastSpendAt < 0.45 then return end
+    local pts = tonumber(LocalPlayer:GetAttribute("InvestmentPoints")) or 0
+    if pts <= 0 then return end
+
+    local cap = tonumber(LocalPlayer:GetAttribute("StatCap")) or (Runtime.Modules.Config and Runtime.Modules.Config.CapPerGrade) or 50
+    local allStats = { "Strength", "Defense", "Agility", "Intelligence", "Output", "Barrier", "Reserves" }
+    local char = LocalPlayer.Character
+
+    local function readStatVal(name)
+        local v = tonumber(LocalPlayer:GetAttribute(name))
+        if v == nil and char then
+            v = tonumber(char:GetAttribute(name))
+        end
+        return v or 0
+    end
+
+    local chosen = nil
+    if Config.AutoStatTarget == "Balanced" then
+        local lowest = math.huge
+        for _, sName in ipairs(allStats) do
+            local val = readStatVal(sName)
+            if val < cap and val < lowest then
+                lowest = val
+                chosen = sName
+            end
+        end
+    else
+        local val = readStatVal(Config.AutoStatTarget)
+        if val < cap then
+            chosen = Config.AutoStatTarget
+        end
+    end
+
+    if chosen then
+        Runtime.Stats.LastSpendAt = now
+        local amt = math.min(pts, tonumber(Config.AutoStatAmount) or 1)
+        if amt ~= 10 and amt ~= 1 then amt = 1 end
+        task.spawn(function()
+            pcall(function()
+                Runtime.Remotes.InvestStat:InvokeServer(chosen, amt)
+            end)
+        end)
+    end
+end
+
+function Runtime.collectLoot(char, hrp)
+    local now = os.clock()
+    local maxRange = tonumber(Config.AutoLootRange) or 180
+    local missionOwner = LocalPlayer:GetAttribute("MissionWith")
+    if type(missionOwner) ~= "number" then
+        missionOwner = LocalPlayer.UserId
+    end
+
+    local function tryGrab(obj, pr, root)
+        if not root then return false end
+        local d = (root.Position - hrp.Position).Magnitude
+        if d > maxRange then return false end
+        LastPromptAt = now
+        if pr and pr.Enabled then
+            if d > (pr.MaxActivationDistance - 1) then
+                if Config.AutoLootMove then
+                    moveToCFrame(hrp, CFrame.new(root.Position + Vector3.new(0, 2.2, 0)))
+                else
+                    return false
+                end
+            end
+            if (root.Position - hrp.Position).Magnitude <= (pr.MaxActivationDistance + 3) then
+                safeFirePrompt(pr)
+                return true
+            end
+            return true
+        elseif type(firetouchinterest) == "function" then
+            local touch = root:FindFirstChildOfClass("TouchTransmitter") or (obj and obj:FindFirstChildWhichIsA("TouchTransmitter", true))
+            if touch and touch.Parent then
+                pcall(firetouchinterest, hrp, touch.Parent, 0)
+                pcall(firetouchinterest, hrp, touch.Parent, 1)
+                return true
+            end
+        end
+        return false
+    end
+
+    for _, bag in ipairs(CollectionService:GetTagged("LootBag")) do
+        local owner = bag:GetAttribute("For")
+        if (owner == nil or owner == missionOwner or owner == LocalPlayer.UserId) and not bag:GetAttribute("Looted") then
+            local pr = bag:FindFirstChildWhichIsA("ProximityPrompt", true)
+            local root = getEntityRoot(bag)
+            if tryGrab(bag, pr, root) then return true end
+        end
+    end
+
+    for _, tagName in ipairs({ "Dropped", "RaidChest", "HealthPack" }) do
+        for _, drop in ipairs(CollectionService:GetTagged(tagName)) do
+            local pr = drop:FindFirstChildWhichIsA("ProximityPrompt", true)
+            local root = getEntityRoot(drop)
+            if tryGrab(drop, pr, root) then return true end
+        end
+    end
+
+    for _, folderName in ipairs({ "Drops", "Loot", "RaidArena" }) do
+        local f = Workspace:FindFirstChild(folderName)
+        if f then
+            for _, item in ipairs(f:GetChildren()) do
+                local pr = item:FindFirstChildWhichIsA("ProximityPrompt", true)
+                local root = getEntityRoot(item)
+                if pr and root and tryGrab(item, pr, root) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
 local function scanPromptsAndCollect()
     local char, hrp = getMyChar()
     if not char then return end
@@ -2234,29 +2583,8 @@ local function scanPromptsAndCollect()
     end
 
     if Config.AutoCollectLoot then
-        for _, bag in ipairs(CollectionService:GetTagged("LootBag")) do
-            if bag:GetAttribute("For") == missionOwner and not bag:GetAttribute("Looted") then
-                local pr = bag:FindFirstChildWhichIsA("ProximityPrompt", true)
-                local root = getEntityRoot(bag)
-                if pr and pr.Enabled and root and (root.Position - hrp.Position).Magnitude <= 35 then
-                    LastPromptAt = now
-                    if (root.Position - hrp.Position).Magnitude > (pr.MaxActivationDistance - 1) then
-                        hrp.CFrame = CFrame.new(root.Position + Vector3.new(0, 2, 0))
-                    end
-                    safeFirePrompt(pr)
-                    break
-                end
-            end
-        end
-
-        for _, drop in ipairs(CollectionService:GetTagged("Dropped")) do
-            local pr = drop:FindFirstChildWhichIsA("ProximityPrompt", true)
-            local root = getEntityRoot(drop)
-            if pr and pr.Enabled and root and (root.Position - hrp.Position).Magnitude <= 25 then
-                LastPromptAt = now
-                safeFirePrompt(pr)
-                break
-            end
+        if Runtime.collectLoot(char, hrp) then
+            return
         end
     end
 end
@@ -2287,6 +2615,10 @@ trackThread(task.spawn(function()
                 fireInput("CursedSense", true, "Sensing")
             end
 
+            if Config.AutoStats then
+                pcall(Runtime.stepAutoStats)
+            end
+
             if Config.AutoExecute or Config.AutoAbsorb or Config.AutoCollectLoot then
                 pcall(scanPromptsAndCollect)
             end
@@ -2295,9 +2627,6 @@ trackThread(task.spawn(function()
     end
 end))
 
---==================================================
--- AUTO QUEST & AUTO FARM ENGINE
---==================================================
 local function findStoryPrompt()
     local char, hrp = getMyChar()
     if not char then return nil, nil end
@@ -2343,7 +2672,6 @@ local function findStoryPrompt()
 end
 
 local function stepStoryQuest(char, hrp)
-    -- Follow Story Residue trail when on "follow" step
     if LocalPlayer:GetAttribute("QuestStep") == "follow" then
         local sc = Workspace:FindFirstChild("StoryClient")
         if sc then
@@ -2364,14 +2692,22 @@ local function stepStoryQuest(char, hrp)
         end
     end
 
-    -- Auto-advance open Story dialogue if requested
     if Config.AutoAdvanceDialogue and LocalPlayer:GetAttribute("InDialogue") == true then
-        local storyGui = PlayerGui:FindFirstChild("Story")
-        if storyGui then
-            local btn = storyGui:FindFirstChildWhichIsA("TextButton", true)
-            if btn and btn.Visible and type(firesignal) == "function" then
-                pcall(firesignal, btn.Activated)
+        for _, guiName in ipairs({ "Story", "Dialogue", "Talk", "Choices" }) do
+            local g = PlayerGui:FindFirstChild(guiName)
+            if g then
+                for _, desc in ipairs(g:GetDescendants()) do
+                    if (desc:IsA("TextButton") or desc:IsA("ImageButton")) and desc.Visible and desc.Active then
+                        if type(firesignal) == "function" then
+                            pcall(firesignal, desc.Activated)
+                        end
+                        break
+                    end
+                end
             end
+        end
+        if StoryActRemote and StoryActRemote:IsA("RemoteEvent") then
+            pcall(function() StoryActRemote:FireServer("next") end)
         end
     end
 
@@ -2399,13 +2735,13 @@ local function findMissionObjective()
     local bestPrompt, bestPromptPos, bestPromptDist = nil, nil, math.huge
     local world = Workspace:FindFirstChild("World")
     if world then
-        for _, folderName in ipairs({ "Missions", "Entities" }) do
+        for _, folderName in ipairs({ "Missions", "Entities", "MissionDropOffs", "Interactables" }) do
             local f = world:FindFirstChild(folderName)
             if f then
                 for _, desc in ipairs(f:GetDescendants()) do
-                    if desc:IsA("ProximityPrompt") and desc:GetAttribute("MissionPrompt") == true and desc.Enabled then
+                    if desc:IsA("ProximityPrompt") and desc.Enabled and (desc:GetAttribute("MissionPrompt") == true or folderName == "Missions" or folderName == "MissionDropOffs") then
                         local ownerAttr = desc:GetAttribute("For")
-                        if ownerAttr == nil or ownerAttr == missionOwner then
+                        if ownerAttr == nil or ownerAttr == missionOwner or ownerAttr == LocalPlayer.UserId then
                             local root = getEntityRoot(desc.Parent)
                             if root then
                                 local d = (root.Position - hrp.Position).Magnitude
@@ -2422,12 +2758,10 @@ local function findMissionObjective()
         end
     end
 
-    -- Prefer close interactive MissionPrompt directly when in range
-    if bestPrompt and bestPromptDist <= 18 then
+    if bestPrompt and bestPromptDist <= 22 then
         return bestPrompt, bestPromptPos
     end
 
-    -- Live MissionMarkers targets table
     if MissionMarkers and type(MissionMarkers.State) == "function" then
         local ok, state = pcall(MissionMarkers.State)
         if ok and type(state) == "table" and state.on and type(state.targets) == "table" then
@@ -2456,11 +2790,14 @@ local function stepMissions(char, hrp)
         return true
     end
 
+    if Config.AutoCollectLoot then
+        Runtime.collectLoot(char, hrp)
+    end
+
     local phoneState = LocalPlayer:GetAttribute("PhoneState")
     local missionCall = LocalPlayer:GetAttribute("MissionCall")
 
-    -- Auto answer Ijichi mission call
-    if Config.AutoAnswerCall and missionCall == "ringing" and (now - LastCallAnswerAt >= 1.2) then
+    if Config.AutoAnswerCall and missionCall == "ringing" and (now - LastCallAnswerAt >= 1.0) then
         LastCallAnswerAt = now
         local callAction = LocalPlayer:FindFirstChild("PlayerScripts")
             and LocalPlayer.PlayerScripts:FindFirstChild("Missions")
@@ -2470,7 +2807,7 @@ local function stepMissions(char, hrp)
         elseif MissionActionRemote then
             pcall(function() MissionActionRemote:FireServer("answer") end)
         end
-        task.delay(0.4, function()
+        task.delay(0.35, function()
             if MissionActionRemote and Running then
                 pcall(function() MissionActionRemote:FireServer("go") end)
             end
@@ -2478,15 +2815,14 @@ local function stepMissions(char, hrp)
         return true
     end
 
-    if missionCall == "talking" and MissionActionRemote and (now - LastCallAnswerAt >= 1.5) then
+    if missionCall == "talking" and MissionActionRemote and (now - LastCallAnswerAt >= 1.2) then
         LastCallAnswerAt = now
         pcall(function() MissionActionRemote:FireServer("go") end)
         return true
     end
 
-    -- Auto Clock-In when idle off-shift
     if Config.AutoClockIn and (phoneState == nil or phoneState == "off") and missionCall == nil then
-        if PhoneRemote and (now - LastClockInAt >= 3.0) then
+        if PhoneRemote and (now - LastClockInAt >= 2.8) then
             LastClockInAt = now
             pcall(function() PhoneRemote:FireServer("In") end)
         end
@@ -2500,10 +2836,13 @@ local function stepMissions(char, hrp)
         end
     end
 
-    -- Active mission execution
     if phoneState == "job" or markersActive then
-        -- Fight nearby mission hostiles first
-        local enemy, dist = getNearestHostile(Config.FarmRange, false)
+        local obj, pos = findMissionObjective()
+        local enemy, dist = getNearestHostile(Config.FarmRange, false, "All Hostiles")
+        if obj and obj.Enabled and pos and (pos - hrp.Position).Magnitude <= 14 and (not enemy or dist > 20) then
+            safeFirePrompt(obj)
+            return true
+        end
         if enemy then
             local eRoot = getEntityRoot(enemy)
             if eRoot then
@@ -2515,8 +2854,6 @@ local function stepMissions(char, hrp)
                 return true
             end
         end
-
-        local obj, pos = findMissionObjective()
         if pos then
             if (pos - hrp.Position).Magnitude > 7 then
                 moveToCFrame(hrp, CFrame.new(pos + Vector3.new(0, 3, 0)))
@@ -2530,15 +2867,630 @@ local function stepMissions(char, hrp)
     return false
 end
 
+Runtime.Boss.Defs = {
+    { Key = "choso", Name = "Choso", Kind = "Mist", Door = Vector3.new(1271, 26, 2228), Gate = "Map.Setup.Grotto.MistGate" },
+    { Key = "naoya", Name = "Naoya Zenin", Kind = "WorldBoss", Door = Vector3.new(942, 99, -665), Gate = "Map.Setup.NaoyaHeir" },
+    { Key = "jogo", Name = "Jogo", Kind = "Mist", Door = Vector3.new(850, 30, -2404), Gate = "Map.Setup.JogoRoom.MistGate" },
+    { Key = "hanami", Name = "Hanami", Kind = "Mist", Door = Vector3.new(-2855, 30, 524), Gate = "Map.Setup.HanamiRoom.MistGate" },
+    { Key = "toji", Name = "Toji Fushiguro", Kind = "WorldBoss", Door = Vector3.new(-626, 4, -146), Gate = "Map.Setup.TojiGrounds" },
+    { Key = "yuta", Name = "Yuta Okkotsu", Kind = "WorldBoss", Door = Vector3.new(152, 5, 2342), Gate = "Map.Setup.ChallengeGrounds.Yuta" },
+    { Key = "meimei", Name = "Mei Mei", Kind = "WorldBoss", Door = Vector3.new(1236, 39, -2886), Gate = "Map.Setup.ChallengeGrounds.MeiMei" },
+    { Key = "maki", Name = "Maki Zen'in", Kind = "WorldBoss", Door = Vector3.new(-1560, 26.7, -206), Gate = "Map.Setup.ChallengeGrounds.Maki" },
+}
+
+if Runtime.Modules.Journal and type(Runtime.Modules.Journal.Bosses) == "table" then
+    local existing = {}
+    for _, b in ipairs(Runtime.Boss.Defs) do existing[string.lower(b.Key)] = b end
+    for _, jb in ipairs(Runtime.Modules.Journal.Bosses) do
+        local k = tostring(jb.Key or jb.Id or jb.Name or "")
+        if k ~= "" then
+            local lk = string.lower(k)
+            if not existing[lk] then
+                table.insert(Runtime.Boss.Defs, {
+                    Key = k,
+                    Name = jb.Name or k,
+                    Kind = jb.Kind or "Boss",
+                    Door = typeof(jb.Door) == "Vector3" and jb.Door or nil,
+                    Gate = type(jb.Gate) == "string" and jb.Gate or nil,
+                })
+            else
+                if typeof(jb.Door) == "Vector3" then existing[lk].Door = jb.Door end
+                if type(jb.Gate) == "string" then existing[lk].Gate = jb.Gate end
+                if type(jb.Name) == "string" then existing[lk].Name = jb.Name end
+            end
+        end
+    end
+end
+
+function Runtime.resolveWorkspacePath(pathStr)
+    if type(pathStr) ~= "string" or pathStr == "" then return nil end
+    local cur = Workspace
+    for seg in string.gmatch(pathStr, "[^%.]+") do
+        if seg ~= "Workspace" and seg ~= "workspace" then
+            cur = cur and cur:FindFirstChild(seg)
+        end
+    end
+    return cur
+end
+
+function Runtime.findLiveBossModel(def)
+    local entities = getEntitiesFolder()
+    if not entities then return nil end
+    local keyLow = string.lower(def.Key or "")
+    local nameLow = string.lower(def.Name or "")
+    for _, m in ipairs(entities:GetChildren()) do
+        if not isDeadModel(m) then
+            local bId = string.lower(tostring(m:GetAttribute("BossId") or m:GetAttribute("Boss") or m:GetAttribute("ChallengeBoss") or ""))
+            local mName = string.lower(m.Name or "")
+            if (bId ~= "" and (bId == keyLow or string.find(bId, keyLow, 1, true) or (nameLow ~= "" and string.find(bId, nameLow, 1, true))))
+                or (keyLow ~= "" and string.find(mName, keyLow, 1, true) and (m:GetAttribute("Boss") ~= nil or m:GetAttribute("BossId") ~= nil or m:GetAttribute("ChallengeBoss") ~= nil))
+            then
+                return m
+            end
+        end
+    end
+    return nil
+end
+
+function Runtime.formatTimer(sec)
+    local s = math.max(0, math.ceil(sec))
+    local mins = math.floor(s / 60)
+    local rem = s % 60
+    return string.format("%d:%02d", mins, rem)
+end
+
+function Runtime.getBossStatuses()
+    local now = Workspace:GetServerTimeNow()
+    local out = {}
+    for _, def in ipairs(Runtime.Boss.Defs) do
+        local gate = Runtime.resolveWorkspacePath(def.Gate)
+        local model = Runtime.findLiveBossModel(def)
+        local backAt = tonumber(TitanFolder and TitanFolder:GetAttribute("BossBack_" .. def.Key)) or (gate and tonumber(gate:GetAttribute("BackAt"))) or 0
+        local openAt = (gate and tonumber(gate:GetAttribute("OpenAt"))) or 0
+        local sealed = gate and gate:GetAttribute("Sealed") ~= nil and def.Kind ~= "WorldBoss"
+
+        local state, detail = "READY", "Ready"
+        if model then
+            local hum = model:FindFirstChildOfClass("Humanoid")
+            local pct = (hum and hum.MaxHealth > 0) and math.floor((hum.Health / hum.MaxHealth) * 100) or 100
+            state = "ALIVE"
+            detail = "ALIVE (" .. tostring(pct) .. "%)"
+        elseif now < backAt then
+            state = "DEAD"
+            detail = "DEAD (" .. Runtime.formatTimer(backAt - now) .. ")"
+        elseif now < openAt then
+            state = "DEAD"
+            detail = "OPEN IN (" .. Runtime.formatTimer(openAt - now) .. ")"
+        elseif sealed then
+            state = "IN_FIGHT"
+            detail = "IN FIGHT"
+        end
+        table.insert(out, {
+            def = def,
+            gate = gate,
+            model = model,
+            state = state,
+            detail = detail,
+        })
+    end
+    return out
+end
+
+if Runtime.Remotes.BossRoom and Runtime.Remotes.BossRoom:IsA("RemoteEvent") then
+    trackConn(Runtime.Remotes.BossRoom.OnClientEvent:Connect(function(pkt)
+        if not Running or not Config.AutoBoss then return end
+        if type(pkt) == "table" and pkt.K == "Ask" and pkt.Id ~= nil then
+            pcall(function()
+                Runtime.Remotes.BossRoom:FireServer({ K = "Answer", Id = pkt.Id, Yes = true })
+            end)
+        end
+    end))
+end
+
+function Runtime.stepBoss(char, hrp)
+    local statuses = Runtime.getBossStatuses()
+    local chosen = nil
+    if Config.SelectedBoss == "Nearest Alive" then
+        local bestDist = math.huge
+        for _, st in ipairs(statuses) do
+            if st.model then
+                local r = getEntityRoot(st.model)
+                if r then
+                    local d = (r.Position - hrp.Position).Magnitude
+                    if d < bestDist then
+                        bestDist = d
+                        chosen = st
+                    end
+                end
+            end
+        end
+        if not chosen then
+            for _, st in ipairs(statuses) do
+                if st.state == "READY" and st.def.Door then
+                    local d = (st.def.Door - hrp.Position).Magnitude
+                    if d < bestDist then
+                        bestDist = d
+                        chosen = st
+                    end
+                end
+            end
+        end
+    else
+        for _, st in ipairs(statuses) do
+            if st.def.Name == Config.SelectedBoss then
+                chosen = st
+                break
+            end
+        end
+    end
+    if not chosen then return false end
+
+    if chosen.model and not isDeadModel(chosen.model) then
+        local eRoot = getEntityRoot(chosen.model)
+        if eRoot then
+            local d = (eRoot.Position - hrp.Position).Magnitude
+            local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
+            moveToCFrame(hrp, cf)
+            if d <= 16 or isRangedWeapon() then
+                performAttackCycle(chosen.model)
+            end
+            return true
+        end
+    end
+
+    if chosen.state == "READY" then
+        local targetPos = chosen.def.Door
+        if not targetPos and chosen.gate then
+            local gr = getEntityRoot(chosen.gate)
+            targetPos = gr and gr.Position or nil
+        end
+        if targetPos then
+            local d = (targetPos - hrp.Position).Magnitude
+            if d > 12 then
+                moveToCFrame(hrp, CFrame.new(targetPos + Vector3.new(0, 3, 0)))
+                return true
+            elseif chosen.gate and (os.clock() - Runtime.Boss.LastPromptAt >= 1.0) then
+                local pr = chosen.gate:FindFirstChildWhichIsA("ProximityPrompt", true)
+                if pr and pr.Enabled then
+                    Runtime.Boss.LastPromptAt = os.clock()
+                    safeFirePrompt(pr)
+                end
+                return true
+            end
+        end
+    end
+    return false
+end
+
+Runtime.Raid.Zones = {
+    ["Ton Room (ton)"] = { Key = "ton", Pos = Vector3.new(850, 95.25, -676) },
+    ["Disciplinary Pit (pit)"] = { Key = "pit", Pos = Vector3.new(1540, 83.35, -600) },
+    ["Cursed Warehouse (vault)"] = { Key = "vault", Pos = Vector3.new(-1719, 71.95, 607) },
+}
+
+if Runtime.Remotes.Raids and Runtime.Remotes.Raids:IsA("RemoteEvent") then
+    trackConn(Runtime.Remotes.Raids.OnClientEvent:Connect(function(kind, data)
+        if not Running then return end
+        if kind == "Lobby" and type(data) == "table" then
+            Runtime.Raid.Lobby = data
+        elseif kind == "Result" or kind == "End" or kind == "Clear" or kind == "Cleared" then
+            Runtime.Raid.EndedAt = os.clock()
+        end
+    end))
+end
+
+function Runtime.stepRaid(char, hrp)
+    local inRaid = LocalPlayer:GetAttribute("InRaid") ~= nil
+        or ReplicatedStorage:FindFirstChild("RaidLive") ~= nil
+        or Workspace:FindFirstChild("RaidArena") ~= nil
+    local now = os.clock()
+
+    if inRaid then
+        if Config.AutoCollectLoot then
+            if Runtime.collectLoot(char, hrp) then return true end
+        end
+
+        local enemy, dist = getNearestHostile(600, false, "All Hostiles")
+        if enemy then
+            Runtime.Raid.EndedAt = nil
+            local eRoot = getEntityRoot(enemy)
+            if eRoot then
+                local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
+                moveToCFrame(hrp, cf)
+                if dist <= 15 or isRangedWeapon() then
+                    performAttackCycle(enemy)
+                end
+                return true
+            end
+        end
+
+        if Runtime.Raid.EndedAt and Config.AutoLeaveRaid and (now - Runtime.Raid.EndedAt >= 2.2) then
+            if Runtime.Remotes.Raids and (now - Runtime.Raid.LastActionAt >= 2.0) then
+                Runtime.Raid.LastActionAt = now
+                Runtime.Raid.EndedAt = nil
+                pcall(function() Runtime.Remotes.Raids:FireServer("Leave") end)
+            end
+            return true
+        end
+
+        if Runtime.Remotes.Raids and (now - Runtime.Raid.LastActionAt >= 1.5) then
+            Runtime.Raid.LastActionAt = now
+            pcall(function()
+                Runtime.Remotes.Raids:FireServer("Ready")
+                if Config.AutoSkipRaidWait then
+                    Runtime.Remotes.Raids:FireServer("Skip")
+                end
+            end)
+        end
+        return true
+    end
+
+    local zoneInfo = Runtime.Raid.Zones[Config.SelectedRaid] or Runtime.Raid.Zones["Ton Room (ton)"]
+    local zonePos = zoneInfo.Pos
+    for _, z in ipairs(CollectionService:GetTagged("RaidZone")) do
+        if z:GetAttribute("Raid") == zoneInfo.Key then
+            local zr = getEntityRoot(z)
+            if zr then zonePos = zr.Position break end
+        end
+    end
+
+    if (zonePos - hrp.Position).Magnitude > 14 then
+        moveToCFrame(hrp, CFrame.new(zonePos + Vector3.new(0, 3, 0)))
+        return true
+    end
+
+    if Runtime.Remotes.Raids and (now - Runtime.Raid.LastActionAt >= 1.4) then
+        Runtime.Raid.LastActionAt = now
+        pcall(function()
+            Runtime.Remotes.Raids:FireServer("Grade", tonumber(Config.RaidGrade) or 1)
+            local lb = Runtime.Raid.Lobby
+            if not lb or lb.State == "open" then
+                Runtime.Remotes.Raids:FireServer("Start")
+            end
+        end)
+    end
+    return true
+end
+
+if Runtime.Remotes.Contracts and Runtime.Remotes.Contracts:IsA("RemoteEvent") then
+    trackConn(Runtime.Remotes.Contracts.OnClientEvent:Connect(function(payload, extra)
+        if not Running then return end
+        if type(payload) == "table" then
+            if payload.State then Runtime.Contract.State = payload.State end
+            if payload.Kind then Runtime.Contract.State = payload.Kind end
+            if typeof(payload.Target) == "Instance" then Runtime.Contract.Target = payload.Target end
+            if typeof(payload.Character) == "Instance" then Runtime.Contract.Target = payload.Character end
+            if payload.UserId then Runtime.Contract.UserId = tonumber(payload.UserId) end
+            if typeof(payload.Pos) == "Vector3" then Runtime.Contract.Pos = payload.Pos end
+        elseif type(payload) == "string" then
+            Runtime.Contract.State = payload
+            if type(extra) == "table" then
+                if typeof(extra.Target) == "Instance" then Runtime.Contract.Target = extra.Target end
+                if typeof(extra.Pos) == "Vector3" then Runtime.Contract.Pos = extra.Pos end
+                if extra.UserId then Runtime.Contract.UserId = tonumber(extra.UserId) end
+            end
+        end
+    end))
+end
+
+function Runtime.findContractTarget()
+    if Runtime.Contract.Target and Runtime.Contract.Target.Parent and not isDeadModel(Runtime.Contract.Target) then
+        return Runtime.Contract.Target
+    end
+    if Runtime.Contract.UserId then
+        local plr = Players:GetPlayerByUserId(Runtime.Contract.UserId)
+        if plr and plr.Character and not isDeadModel(plr.Character) then
+            return plr.Character
+        end
+    end
+    for _, model in ipairs(CollectionService:GetTagged("ContractStandIn")) do
+        if model:IsA("Model") and not isDeadModel(model) then
+            local uid = tonumber(model:GetAttribute("UserId"))
+            if not Runtime.Contract.UserId or uid == Runtime.Contract.UserId then
+                return model
+            end
+        end
+    end
+    return nil
+end
+
+function Runtime.stepJob(char, hrp)
+    local now = os.clock()
+    local mode = Config.JobMode
+
+    if mode == "Kagemura Contracts" or mode == "All Jobs" then
+        local cTarget = Runtime.findContractTarget()
+        if cTarget then
+            local tRoot = getEntityRoot(cTarget)
+            if tRoot then
+                local d = (tRoot.Position - hrp.Position).Magnitude
+                moveToCFrame(hrp, getCombatCFrame(tRoot, Config.FarmOffsetMode, Config.FarmDistance))
+                if cTarget:GetAttribute("KnockedDown") == true and d <= 8 then
+                    fireInput("Execute", true, {})
+                    task.delay(0.08, function() fireInput("Execute", false, {}) end)
+                elseif d <= 15 or isRangedWeapon() then
+                    performAttackCycle(cTarget)
+                end
+                return true
+            end
+        elseif Runtime.Contract.Pos and (Runtime.Contract.Pos - hrp.Position).Magnitude > 18 and (Runtime.Contract.State == "searching" or Runtime.Contract.State == "found" or Runtime.Contract.State == "hunting") then
+            moveToCFrame(hrp, CFrame.new(Runtime.Contract.Pos + Vector3.new(0, 4, 0)))
+            return true
+        end
+
+        if Runtime.Remotes.Contracts and (now - Runtime.Contract.LastActionAt >= 1.8) then
+            Runtime.Contract.LastActionAt = now
+            pcall(function()
+                if Runtime.Contract.State == "result" then
+                    Runtime.Remotes.Contracts:FireServer("Ack")
+                    Runtime.Contract.State = "off"
+                    Runtime.Contract.Target = nil
+                    Runtime.Contract.Pos = nil
+                elseif Runtime.Contract.State == "off" or Runtime.Contract.State == nil then
+                    Runtime.Remotes.Contracts:FireServer("Take")
+                end
+            end)
+            if mode == "Kagemura Contracts" then
+                return true
+            end
+        end
+    end
+
+    if mode == "Bounty Boards" or mode == "All Jobs" then
+        if Runtime.Remotes.BountyTake and Runtime.Modules.Bounty and (now - Runtime.Bounty.LastActionAt >= 2.2) then
+            Runtime.Bounty.LastActionAt = now
+            task.spawn(function()
+                pcall(function()
+                    local st = Runtime.Remotes.BountyTake:InvokeServer("status", "me")
+                    if type(st) == "table" and st.done then
+                        Runtime.Remotes.BountyTake:InvokeServer("turnin", "me")
+                    end
+                    local board = Runtime.Modules.Bounty.Board()
+                    local taken = st and st.taken
+                    if (not taken or next(taken) == nil) and type(board) == "table" and #board > 0 then
+                        for _, entry in ipairs(board) do
+                            if entry.key and entry.kind ~= "player" then
+                                Runtime.Remotes.BountyTake:InvokeServer("take", entry.key)
+                                Runtime.Bounty.ActiveTargetName = entry.name
+                                break
+                            end
+                        end
+                    end
+                end)
+            end)
+        end
+        if Runtime.Bounty.ActiveTargetName then
+            local entities = getEntitiesFolder()
+            if entities then
+                for _, m in ipairs(entities:GetChildren()) do
+                    if string.find(string.lower(getDisplayName(m)), string.lower(Runtime.Bounty.ActiveTargetName), 1, true) and not isDeadModel(m) then
+                        local r = getEntityRoot(m)
+                        if r then
+                            moveToCFrame(hrp, getCombatCFrame(r, Config.FarmOffsetMode, Config.FarmDistance))
+                            performAttackCycle(m)
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if mode == "Jujutsu Tech Calls" or mode == "All Jobs" then
+        if stepMissions(char, hrp) then
+            return true
+        end
+    end
+
+    return false
+end
+
+Runtime.Patrol.Points = {
+    Vector3.new(-1420, 65, 810),
+    Vector3.new(309, 5, 1207),
+    Vector3.new(812, 36, -1920),
+    Vector3.new(-3027, 28, 188),
+    Vector3.new(1504, 50, -2503),
+    Vector3.new(850, 97, -676),
+    Vector3.new(1540, 86, -600),
+}
+
+function Runtime.stepPatrol(hrp)
+    local now = os.clock()
+    if now - Runtime.Patrol.LastStepAt < 0.05 then return end
+    Runtime.Patrol.LastStepAt = now
+    local pt = Runtime.Patrol.Points[Runtime.Patrol.Idx]
+    if pt then
+        if (pt - hrp.Position).Magnitude <= 18 then
+            Runtime.Patrol.Idx = (Runtime.Patrol.Idx % #Runtime.Patrol.Points) + 1
+        else
+            moveToCFrame(hrp, CFrame.new(pt))
+        end
+    end
+end
+
+function Runtime.buildTeleportCatalog()
+    local list = {}
+    local seen = {}
+
+    local function addLoc(cat, name, pos)
+        if typeof(pos) ~= "Vector3" then return end
+        local key = cat .. "::" .. name
+        if seen[key] then return end
+        seen[key] = true
+        table.insert(list, { Category = cat, Name = name, Label = "[" .. cat .. "] " .. name, Pos = pos })
+    end
+
+    addLoc("Key Places & Shrines", "Jujutsu High", Vector3.new(-1420, 62, 810))
+    addLoc("Key Places & Shrines", "Tokyo Shrine", Vector3.new(615, 3, 1115))
+    addLoc("Key Places & Shrines", "Magistrate Office", Vector3.new(224, 7, 1363))
+    addLoc("Key Places & Shrines", "Library", Vector3.new(-1810, 76, 827))
+    addLoc("Key Places & Shrines", "Kagenuma Bank", Vector3.new(314, 3, 1192))
+    addLoc("Key Places & Shrines", "Zenin Pit (Arena)", Vector3.new(-12000, 2602, 19000))
+    addLoc("Key Places & Shrines", "Black Market / Kagemura Broker", Vector3.new(415, 13, -2490))
+
+    addLoc("Raids", "Ton Room (Raid)", Vector3.new(850, 95.25, -676))
+    addLoc("Raids", "Disciplinary Pit (Raid)", Vector3.new(1540, 83.35, -600))
+    addLoc("Raids", "Cursed Warehouse (Raid)", Vector3.new(-1719, 71.95, 607))
+    addLoc("Raids", "Pit Door", Vector3.new(1471, 88, -577))
+
+    for _, def in ipairs(Runtime.Boss.Defs) do
+        if def.Door then
+            addLoc("Bosses", def.Name, def.Door)
+        else
+            local gate = Runtime.resolveWorkspacePath(def.Gate)
+            local gr = gate and getEntityRoot(gate)
+            if gr then addLoc("Bosses", def.Name, gr.Position) end
+        end
+    end
+
+    addLoc("Shops & Services", "Weapon Shop - Jujutsu High", Vector3.new(-1420, 62, 810))
+    addLoc("Shops & Services", "Weapon Shop - Kagenuma", Vector3.new(309, 2, 1207))
+    addLoc("Shops & Services", "Weapon Shop - Kuchiba", Vector3.new(-3027, 25, 188))
+    addLoc("Shops & Services", "Weapon Shop - Shimonuma", Vector3.new(812, 34, -1920))
+    addLoc("Shops & Services", "Weapon Shop - Fuyumine", Vector3.new(1504, 48, -2503))
+    addLoc("Shops & Services", "Tailor - Kuchiba", Vector3.new(-3030, 25, -4))
+    addLoc("Shops & Services", "Tailor - Shimonuma", Vector3.new(774, 35, -1823))
+    addLoc("Shops & Services", "Tailor - Fuyumine", Vector3.new(1431, 48, -2510))
+    addLoc("Shops & Services", "Food Shop - Kagenuma", Vector3.new(46, 2, 1241))
+    addLoc("Shops & Services", "Food Shop - Kuchiba", Vector3.new(-3092, 25, 252))
+    addLoc("Shops & Services", "Food Shop - Shimonuma", Vector3.new(892, 24, -1961))
+    addLoc("Shops & Services", "Food Shop - Fuyumine", Vector3.new(1513, 49, -2411))
+    addLoc("Shops & Services", "Kagemura Fence", Vector3.new(324, 12, -2489))
+    addLoc("Shops & Services", "Kagemura Smith", Vector3.new(352, 12, -2437))
+    addLoc("Shops & Services", "Kagemura Cook", Vector3.new(312, 14, -2510))
+
+    for _, pinFolder in ipairs({ "ShopPins1129", "FoodShopPins", "JournalPins1211b" }) do
+        local pf = ReplicatedStorage:FindFirstChild(pinFolder)
+        if pf then
+            for k, v in pairs(pf:GetAttributes()) do
+                if typeof(v) == "Vector3" then
+                    local cat = pinFolder == "JournalPins1211b" and "Key Places & Shrines" or "Shops & Services"
+                    addLoc(cat, tostring(k), v)
+                end
+            end
+        end
+    end
+
+    for _, shrine in ipairs(CollectionService:GetTagged("Shrine")) do
+        local r = getEntityRoot(shrine)
+        if r then addLoc("Key Places & Shrines", "Shrine: " .. shrine.Name, r.Position) end
+    end
+
+    for _, z in ipairs(CollectionService:GetTagged("RaidZone")) do
+        local r = getEntityRoot(z)
+        if r then addLoc("Raids", "RaidZone: " .. tostring(z:GetAttribute("Raid") or z.Name), r.Position) end
+    end
+
+    for _, bb in ipairs(CollectionService:GetTagged("BountyBoard")) do
+        local r = getEntityRoot(bb)
+        if r then addLoc("NPCs & Boards", "Bounty Board (" .. bb.Name .. ")", r.Position) end
+    end
+
+    local setup = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("Setup")
+    if setup then
+        for _, child in ipairs(setup:GetChildren()) do
+            if child.Name == "Bathhouses" or child.Name == "Banks" or child.Name == "Shrines" then
+                for _, item in ipairs(child:GetChildren()) do
+                    local r = getEntityRoot(item)
+                    if r then addLoc("Shops & Services", child.Name .. ": " .. item.Name, r.Position) end
+                end
+            elseif child.Name == "Kaisen" then
+                for _, npc in ipairs(child:GetDescendants()) do
+                    if npc:IsA("Model") then
+                        local r = getEntityRoot(npc)
+                        if r then addLoc("NPCs & Boards", "Kaisen: " .. npc.Name, r.Position) end
+                    end
+                end
+            end
+        end
+    end
+
+    if Runtime.Modules.Regions and type(Runtime.Modules.Regions.LIST) == "table" then
+        for _, reg in ipairs(Runtime.Modules.Regions.LIST) do
+            if type(reg) == "table" and reg.Name then
+                local pos = nil
+                if type(reg.Boxes) == "table" and reg.Boxes[1] and typeof(reg.Boxes[1].CFrame) == "CFrame" then
+                    pos = reg.Boxes[1].CFrame.Position
+                elseif type(reg.Polys) == "table" and reg.Polys[1] and typeof(reg.Polys[1][1]) == "Vector2" then
+                    local pts = reg.Polys[1]
+                    local sx, sz = 0, 0
+                    for _, pt in ipairs(pts) do sx = sx + pt.X; sz = sz + pt.Y end
+                    pos = Vector3.new(sx / #pts, (reg.Y and reg.Y[1] or 20) + 12, sz / #pts)
+                end
+                if pos then addLoc("Regions / Districts", reg.Name, pos) end
+            end
+        end
+    end
+
+    table.sort(list, function(a, b)
+        if a.Category == b.Category then return a.Name < b.Name end
+        return a.Category < b.Category
+    end)
+
+    Runtime.Teleport.List = list
+    Runtime.Teleport.ByLabel = {}
+    local labels = {}
+    for _, item in ipairs(list) do
+        if Config.TeleportCategory == "All Locations" or item.Category == Config.TeleportCategory then
+            table.insert(labels, item.Label)
+            Runtime.Teleport.ByLabel[item.Label] = item.Pos
+        end
+    end
+    Runtime.Teleport.Labels = labels
+    return labels
+end
+
+function Runtime.teleportToPosition(pos)
+    local char, hrp = getMyChar()
+    if not char or typeof(pos) ~= "Vector3" then return end
+    local destCF = CFrame.new(pos + Vector3.new(0, 3.5, 0))
+    hrp.AssemblyLinearVelocity = Vector3.zero
+    hrp.AssemblyAngularVelocity = Vector3.zero
+    local twSvc = safeService("TweenService")
+    if Config.TeleportMethod == "Tween" and twSvc then
+        local dist = (hrp.Position - destCF.Position).Magnitude
+        local dur = math.clamp(dist / math.max(Config.MoveSpeed, 60), 0.15, 8)
+        local ok, tw = pcall(function()
+            return twSvc:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), { CFrame = destCF })
+        end)
+        if ok and tw then
+            tw:Play()
+            return
+        end
+    end
+    hrp.CFrame = destCF
+    task.delay(0.05, function()
+        if hrp and hrp.Parent then
+            hrp.AssemblyLinearVelocity = Vector3.zero
+            hrp.CFrame = destCF
+        end
+    end)
+end
+
 trackThread(task.spawn(function()
     while Running do
         local char, hrp = getMyChar()
-        if char and (Config.AutoQuest or Config.AutoFarmHostiles) then
-            -- Never run while inside main menu or cutscene
+        if char and (Config.AutoRaid or Config.AutoBoss or Config.AutoJob or Config.AutoQuest or Config.AutoFarmHostiles) then
             if LocalPlayer:GetAttribute("InMenu") ~= true and LocalPlayer:GetAttribute("InCutscene") ~= true then
                 local handled = false
 
-                if Config.AutoQuest then
+                if Config.AutoRaid then
+                    local ok, res = pcall(Runtime.stepRaid, char, hrp)
+                    if ok and res then handled = true end
+                end
+
+                if not handled and Config.AutoBoss then
+                    local ok, res = pcall(Runtime.stepBoss, char, hrp)
+                    if ok and res then handled = true end
+                end
+
+                if not handled and Config.AutoJob then
+                    local ok, res = pcall(Runtime.stepJob, char, hrp)
+                    if ok and res then handled = true end
+                end
+
+                if not handled and Config.AutoQuest then
                     if Config.QuestMode == "Both" or Config.QuestMode == "Missions Only" then
                         local ok, res = pcall(stepMissions, char, hrp)
                         if ok and res then handled = true end
@@ -2550,7 +3502,7 @@ trackThread(task.spawn(function()
                 end
 
                 if not handled and Config.AutoFarmHostiles then
-                    local enemy, dist = getNearestHostile(Config.FarmRange, false)
+                    local enemy, dist = getNearestHostile(Config.FarmRange, false, Config.FarmTargetFilter)
                     if enemy then
                         local eRoot = getEntityRoot(enemy)
                         if eRoot and not isInSafeZone(eRoot.Position) then
@@ -2560,6 +3512,8 @@ trackThread(task.spawn(function()
                                 performAttackCycle(enemy)
                             end
                         end
+                    elseif Config.FarmPatrol then
+                        Runtime.stepPatrol(hrp)
                     end
                 end
             end
@@ -2568,15 +3522,12 @@ trackThread(task.spawn(function()
     end
 end))
 
---==================================================
--- LIGHTWEIGHT ESP ENGINE (POOLED INSTANCES, ZERO PER-FRAME OVERHEAD)
---==================================================
 local ESPStorage = Instance.new("Folder")
 ESPStorage.Name = "ZeroSnow_ESP"
 local guiRoot = (type(gethui) == "function" and gethui()) or game:GetService("CoreGui") or PlayerGui
 pcall(function() ESPStorage.Parent = guiRoot end)
 
-local ESPCache = {} -- [Instance] = { gui = BillboardGui, hl = Highlight, label = TextLabel }
+local ESPCache = {}
 
 local function removeESP(target)
     local entry = ESPCache[target]
@@ -2722,9 +3673,6 @@ trackThread(task.spawn(function()
     end
 end))
 
---==================================================
--- ANTI-AFK & LOW-FX PERFORMANCE HELPER
---==================================================
 trackConn(LocalPlayer.Idled:Connect(function()
     if Running and Config.AntiAFK and VirtualUser then
         pcall(function()
@@ -2747,9 +3695,6 @@ local function toggleLowFX(enable)
     end
 end
 
---==================================================
--- WINDUI INTERFACE (ZEROSNOW)
---==================================================
 local Window = WindUI:CreateWindow({
     Title = MENU_TITLE,
     Icon = MENU_ICON,
@@ -2857,7 +3802,6 @@ if IS_CUSTOM_IMAGE then
     task.delay(1.0, syncWindUIIcon)
 end
 
--- TAB 1: FARM
 local FarmTab = Window:Tab({ Title = "Farm", Icon = "compass" })
 
 local QuestSec = FarmTab:Section({ Title = "Auto Quest (Missions & Story)", Opened = true })
@@ -2899,6 +3843,23 @@ QuestSec:Toggle({
         Config.AutoAdvanceDialogue = v
     end,
 })
+QuestSec:Toggle({
+    Title = "Auto Job (Contracts / Bounties / Calls)",
+    Desc = "Automates Kagemura Contracts, Bounty Boards, or Jujutsu Tech Calls.",
+    Value = false,
+    Callback = function(v)
+        Config.AutoJob = v
+    end,
+})
+QuestSec:Dropdown({
+    Title = "Job Mode",
+    Values = { "Kagemura Contracts", "Jujutsu Tech Calls", "Bounty Boards", "All Jobs" },
+    Value = "Kagemura Contracts",
+    Multi = false,
+    Callback = function(v)
+        Config.JobMode = v
+    end,
+})
 QuestSec:Button({
     Title = "Manual Clock In / Out",
     Desc = "Toggles Phone Jujutsu Tech work status.",
@@ -2918,10 +3879,27 @@ FarmTab:Divider()
 local FarmSec = FarmTab:Section({ Title = "Auto Farm & Drops", Opened = true })
 FarmSec:Toggle({
     Title = "Auto Farm Hostiles / Curses",
-    Desc = "Automatically farms nearest curse, curse user, or boss.",
+    Desc = "Farms Curses, Curse Users, NPCs, or Bosses based on filter.",
     Value = false,
     Callback = function(v)
         Config.AutoFarmHostiles = v
+    end,
+})
+FarmSec:Dropdown({
+    Title = "Farm Target Filter",
+    Values = { "All Hostiles", "Curses Only", "Curse Users & NPCs", "Bosses Only" },
+    Value = "All Hostiles",
+    Multi = false,
+    Callback = function(v)
+        Config.FarmTargetFilter = v
+    end,
+})
+FarmSec:Toggle({
+    Title = "Auto Patrol Spawn Hotspots",
+    Desc = "Moves between map hotspots when no matching hostiles are in range.",
+    Value = true,
+    Callback = function(v)
+        Config.FarmPatrol = v
     end,
 })
 FarmSec:Toggle({
@@ -2929,6 +3907,21 @@ FarmSec:Toggle({
     Value = false,
     Callback = function(v)
         Config.AutoCollectLoot = v
+    end,
+})
+FarmSec:Toggle({
+    Title = "Move / TP to Distant Drops",
+    Value = true,
+    Callback = function(v)
+        Config.AutoLootMove = v
+    end,
+})
+FarmSec:Slider({
+    Title = "Loot Scan Range (Studs)",
+    Step = 10,
+    Value = { Min = 30, Max = 400, Default = 180 },
+    Callback = function(v)
+        Config.AutoLootRange = tonumber(v) or 180
     end,
 })
 FarmSec:Toggle({
@@ -2973,7 +3966,114 @@ FarmSec:Slider({
     end,
 })
 
--- TAB 2: COMBAT
+FarmTab:Divider()
+
+Runtime.UI.RaidSec = FarmTab:Section({ Title = "Auto Raid", Opened = true })
+Runtime.UI.RaidSec:Toggle({
+    Title = "Auto Raid",
+    Desc = "Enters RaidZone, votes Grade, starts & clears Raid waves.",
+    Value = false,
+    Callback = function(v)
+        Config.AutoRaid = v
+    end,
+})
+Runtime.UI.RaidSec:Dropdown({
+    Title = "Raid Zone",
+    Values = { "Ton Room (ton)", "Disciplinary Pit (pit)", "Cursed Warehouse (vault)" },
+    Value = "Ton Room (ton)",
+    Multi = false,
+    Callback = function(v)
+        Config.SelectedRaid = v
+    end,
+})
+Runtime.UI.RaidSec:Dropdown({
+    Title = "Raid Grade",
+    Values = { "1", "2", "3", "4", "5", "6" },
+    Value = "1",
+    Multi = false,
+    Callback = function(v)
+        Config.RaidGrade = tonumber(v) or 1
+    end,
+})
+Runtime.UI.RaidSec:Toggle({
+    Title = "Auto Skip Wave Wait",
+    Value = true,
+    Callback = function(v)
+        Config.AutoSkipRaidWait = v
+    end,
+})
+Runtime.UI.RaidSec:Toggle({
+    Title = "Auto Leave After Clear",
+    Value = true,
+    Callback = function(v)
+        Config.AutoLeaveRaid = v
+    end,
+})
+
+FarmTab:Divider()
+
+Runtime.UI.BossSec = FarmTab:Section({ Title = "Auto Boss & Live Tracker", Opened = true })
+Runtime.UI.BossStatusPara = Runtime.UI.BossSec:Paragraph({
+    Title = "Live Boss Status",
+    Desc = "Scanning bosses...",
+})
+do
+    local bossNames = { "Nearest Alive" }
+    for _, def in ipairs(Runtime.Boss.Defs) do
+        table.insert(bossNames, def.Name)
+    end
+    Runtime.UI.BossSec:Dropdown({
+        Title = "Target Boss",
+        Values = bossNames,
+        Value = "Nearest Alive",
+        Multi = false,
+        Callback = function(v)
+            Config.SelectedBoss = v
+        end,
+    })
+end
+Runtime.UI.BossSec:Toggle({
+    Title = "Auto Boss",
+    Desc = "Hunts spawned bosses, accepts BossRoom prompts & triggers gates.",
+    Value = false,
+    Callback = function(v)
+        Config.AutoBoss = v
+    end,
+})
+Runtime.UI.BossSec:Button({
+    Title = "TP to Selected Boss Door",
+    Icon = "skull",
+    Callback = function()
+        for _, st in ipairs(Runtime.getBossStatuses()) do
+            if Config.SelectedBoss == "Nearest Alive" and st.model then
+                local r = getEntityRoot(st.model)
+                if r then Runtime.teleportToPosition(r.Position) return end
+            elseif st.def.Name == Config.SelectedBoss then
+                local pos = st.def.Door or (st.gate and getEntityRoot(st.gate) and getEntityRoot(st.gate).Position)
+                if pos then Runtime.teleportToPosition(pos) return end
+            end
+        end
+    end,
+})
+
+trackThread(task.spawn(function()
+    while Running do
+        local statuses = Runtime.getBossStatuses()
+        local lines = {}
+        for _, st in ipairs(statuses) do
+            table.insert(lines, st.def.Name .. ": " .. st.detail)
+        end
+        local text = table.concat(lines, "\n")
+        if text ~= Runtime.Boss.StatusText and Runtime.UI.BossStatusPara and Runtime.UI.BossStatusPara.SetDesc then
+            Runtime.Boss.StatusText = text
+            pcall(function()
+                Runtime.UI.BossStatusPara:SetDesc(text)
+            end)
+        end
+        task.wait(1.0)
+    end
+end))
+
 local CombatTab = Window:Tab({ Title = "Combat", Icon = "swords" })
 
 local ParrySec = CombatTab:Section({ Title = "Auto Parry Engine", Opened = true })
@@ -3059,6 +4159,22 @@ AttackSec:Toggle({
     end,
 })
 AttackSec:Toggle({
+    Title = "Auto Guard Break (R on Block)",
+    Desc = "Automatically breaks enemy/player block with Heavy Attack without M1 hang.",
+    Value = false,
+    Callback = function(v)
+        Config.AutoGuardBreak = v
+    end,
+})
+AttackSec:Toggle({
+    Title = "Auto Clash / Veil Chant",
+    Desc = "Automatically wins 3-button & Round 1-3 Clash minigames.",
+    Value = false,
+    Callback = function(v)
+        Config.AutoClash = v
+    end,
+})
+AttackSec:Toggle({
     Title = "Auto Skill Weave",
     Desc = "Automatically weaves available WeaponClass techniques.",
     Value = false,
@@ -3104,7 +4220,6 @@ EnergySec:Toggle({
     end,
 })
 
--- TAB 3: VISUAL
 local VisualTab = Window:Tab({ Title = "Visual", Icon = "eye" })
 
 local ESPSec = VisualTab:Section({ Title = "ESP Overlays", Opened = true })
@@ -3149,8 +4264,16 @@ DisplaySec:Toggle({
         toggleLowFX(v)
     end,
 })
+DisplaySec:Toggle({
+    Title = "No Fog & Clear Vision",
+    Desc = "Removes map fog, atmosphere haze, and WorldFocus blur.",
+    Value = false,
+    Callback = function(v)
+        Config.NoFog = v
+        Runtime.setNoFog(v)
+    end,
+})
 
--- TAB 4: MISC
 local MiscTab = Window:Tab({ Title = "Misc", Icon = "sliders-horizontal" })
 
 local MoveSec = MiscTab:Section({ Title = "Movement & Survivability", Opened = true })
@@ -3209,7 +4332,115 @@ MoveSec:Toggle({
 
 MiscTab:Divider()
 
-local SystemSec = MiscTab:Section({ Title = "Teleport & System", Opened = true })
+Runtime.UI.StatsSec = MiscTab:Section({ Title = "Auto Stats", Opened = true })
+Runtime.UI.StatsSec:Toggle({
+    Title = "Auto Invest Stats",
+    Desc = "Automatically spends InvestmentPoints respecting StatCap.",
+    Value = false,
+    Callback = function(v)
+        Config.AutoStats = v
+    end,
+})
+Runtime.UI.StatsSec:Dropdown({
+    Title = "Stat Priority",
+    Values = { "Strength", "Defense", "Agility", "Intelligence", "Output", "Barrier", "Reserves", "Balanced" },
+    Value = "Strength",
+    Multi = false,
+    Callback = function(v)
+        Config.AutoStatTarget = v
+    end,
+})
+Runtime.UI.StatsSec:Dropdown({
+    Title = "Amount Per Tick",
+    Values = { "1", "10" },
+    Value = "1",
+    Multi = false,
+    Callback = function(v)
+        Config.AutoStatAmount = tonumber(v) or 1
+    end,
+})
+
+MiscTab:Divider()
+
+Runtime.UI.TeleportSec = MiscTab:Section({ Title = "Map & Location Teleport", Opened = true })
+do
+    local tpLabels = Runtime.buildTeleportCatalog()
+    Config.TeleportTarget = tpLabels[1] or ""
+
+    Runtime.UI.TeleportSec:Dropdown({
+        Title = "Location Category",
+        Values = { "All Locations", "Key Places & Shrines", "Bosses", "Raids", "Shops & Services", "Regions / Districts", "NPCs & Boards" },
+        Value = "All Locations",
+        Multi = false,
+        Callback = function(v)
+            Config.TeleportCategory = v
+            local refreshed = Runtime.buildTeleportCatalog()
+            Config.TeleportTarget = refreshed[1] or ""
+            local dd = Runtime.UI.TpDropdown
+            if dd then
+                if dd.Refresh then
+                    pcall(function() dd:Refresh(refreshed) end)
+                elseif dd.SetValues then
+                    pcall(function() dd:SetValues(refreshed) end)
+                end
+            end
+        end,
+    })
+
+    Runtime.UI.TpDropdown = Runtime.UI.TeleportSec:Dropdown({
+        Title = "Destination",
+        Values = tpLabels,
+        Value = Config.TeleportTarget,
+        Multi = false,
+        Callback = function(v)
+            Config.TeleportTarget = v
+        end,
+    })
+
+    Runtime.UI.TeleportSec:Dropdown({
+        Title = "Teleport Travel Mode",
+        Values = { "Instant CFrame", "Tween" },
+        Value = "Instant CFrame",
+        Multi = false,
+        Callback = function(v)
+            Config.TeleportMethod = v
+        end,
+    })
+
+    Runtime.UI.TeleportSec:Button({
+        Title = "Teleport to Selected Location",
+        Icon = "map-pin",
+        Callback = function()
+            local pos = Runtime.Teleport.ByLabel[Config.TeleportTarget]
+            if pos then
+                Runtime.teleportToPosition(pos)
+            end
+        end,
+    })
+
+    Runtime.UI.TeleportSec:Button({
+        Title = "Refresh Location List",
+        Icon = "refresh-cw",
+        Callback = function()
+            local refreshed = Runtime.buildTeleportCatalog()
+            if not Runtime.Teleport.ByLabel[Config.TeleportTarget] then
+                Config.TeleportTarget = refreshed[1] or ""
+            end
+            local dd = Runtime.UI.TpDropdown
+            if dd then
+                if dd.Refresh then
+                    pcall(function() dd:Refresh(refreshed) end)
+                elseif dd.SetValues then
+                    pcall(function() dd:SetValues(refreshed) end)
+                end
+            end
+        end,
+    })
+end
+
+MiscTab:Divider()
+
+local SystemSec = MiscTab:Section({ Title = "System", Opened = true })
 SystemSec:Toggle({
     Title = "Anti-AFK",
     Value = true,
@@ -3269,9 +4500,6 @@ SystemSec:Button({
     end,
 })
 
---==================================================
--- UNLOAD HANDLER
---==================================================
 UnloadFn = function()
     if not Running then return end
     Running = false
@@ -3294,6 +4522,9 @@ UnloadFn = function()
     if ESPStorage then
         pcall(function() ESPStorage:Destroy() end)
     end
+    pcall(function()
+        Runtime.setNoFog(false)
+    end)
     pcall(function()
         fireInput("Block", false, {})
         fireInput("Charge", false, {})
