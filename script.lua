@@ -1469,7 +1469,7 @@ local function releaseParryBlock(tokenMatch)
     if ParryState.Blocking then
         ParryState.BlockToken = ParryState.BlockToken + 1
         ParryState.Blocking = false
-        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, os.clock() + 0.008)
+        ParryState.HoldM1Until = 0
         fireInput("Block", false, {})
     end
 end
@@ -2645,7 +2645,7 @@ function Runtime.isSkillAvailable(char, tool, cost, now)
         end
     end
     local lastUsed = Runtime.Combat.SkillCooldowns[tool] or 0
-    if (now - lastUsed) < 1.6 then return false end
+    if (now - lastUsed) < 1.15 then return false end
 
     local srvNow = Workspace:GetServerTimeNow()
     local noSpace = string.gsub(tool.Name, "%s", "")
@@ -2768,12 +2768,8 @@ local function performAttackCycle(forcedTarget)
         end
     end
 
-    if Runtime.Combat.LastChargeSent or LocalPlayer:GetAttribute("CursedCharging") == true then
-        Runtime.Combat.ChargeUntil = 0
-        releaseChargeIfActive()
-    end
-
     if target:GetAttribute("KnockedDown") == true and dist <= 8.5 then
+        Runtime.Combat.ChargeUntil = 0
         releaseChargeIfActive()
         fireInput("Execute", true, {})
         task.delay(0.08, function()
@@ -2782,60 +2778,45 @@ local function performAttackCycle(forcedTarget)
         return
     end
 
-    local safeParryGap = (not Config.AutoParry) or (getEarliestParryDelay() > 0.14)
-    local m1Count = Runtime.Combat.M1StreakCount or 0
-    local myBeh = getMyBehavior()
-    local critOnCd = (LocalPlayer:GetAttribute("CriticalCooldown") == true)
-        or (char:GetAttribute("CriticalCooldown") == true)
-        or (myBeh and type(myBeh.HasCooldown) == "function" and (myBeh:HasCooldown("Critical") or myBeh:HasCooldown("Heavy")))
-    local isEnemyBlocking = Runtime.isBlocking(target)
-    local canCritBurst = safeParryGap and not critOnCd and (dist <= (isRangedWeapon() and 95 or 16))
-        and ((isEnemyBlocking and (now - LastCritAt >= 1.15)) or (m1Count >= 2 and (now - LastCritAt >= 2.6)))
-    if canCritBurst then
-        LastCritAt = now
-        Runtime.GuardActiveUntil[target] = nil
-        Runtime.Combat.M1StreakCount = 0
-        LastAttackAt = now + 0.08
-        releaseChargeIfActive()
-        fireInput("M1", false, Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.LookVector or (tRoot.Position - hrp.Position).Unit)
-        fireInput("Aim", true, tRoot.Position)
-        fireInput("Critical", true, {})
-        task.delay(0.06, function()
-            if Running then
-                fireInput("Critical", false, {})
-            end
-        end)
-        return
-    end
-
-    local _, ce = getCombatStateCE(char)
-    local readySkills = {}
+    local safeParryGap = (not Config.AutoParry) or (getEarliestParryDelay() > 0.13)
+    local hasCE, ce, maxCe, isChargingAttr = getCombatStateCE(char)
     local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
     local scanPools = {}
     if backpack then table.insert(scanPools, backpack) end
     table.insert(scanPools, char)
 
     local zoneMod = Runtime.Modules.Zone
+    local affordableSkills = {}
+    local needCESkills = {}
     for _, pool in ipairs(scanPools) do
         for _, tool in ipairs(pool:GetChildren()) do
             if tool:IsA("Tool") and tool:GetAttribute("WeaponClass") ~= nil and not Runtime.NON_AUTO_SKILLS[tool.Name] then
                 local cost = Runtime.getSkillCost(char, tool)
-                if (cost <= 0 or ce >= cost) and Runtime.isSkillAvailable(char, tool, cost, now) then
+                if Runtime.isSkillAvailable(char, tool, cost, now) then
                     local isUlt = zoneMod and type(zoneMod.Ultimates) == "table" and zoneMod.Ultimates[tool.Name] and 1 or 0
                     local lastUse = Runtime.Combat.SkillCooldowns[tool] or 0
-                    table.insert(readySkills, {
-                        tool = tool,
-                        cost = cost,
-                        isUlt = isUlt,
-                        lastUse = lastUse,
-                    })
+                    if cost <= 0 or (hasCE and ce >= cost) then
+                        table.insert(affordableSkills, {
+                            tool = tool,
+                            cost = cost,
+                            isUlt = isUlt,
+                            lastUse = lastUse,
+                        })
+                    elseif hasCE and cost > 0 and cost <= maxCe and ce < cost then
+                        table.insert(needCESkills, {
+                            tool = tool,
+                            cost = cost,
+                            missing = cost - ce,
+                            isUlt = isUlt,
+                        })
+                    end
                 end
             end
         end
     end
 
-    if #readySkills > 1 then
-        table.sort(readySkills, function(a, b)
+    if #affordableSkills > 1 then
+        table.sort(affordableSkills, function(a, b)
             if a.isUlt ~= b.isUlt then
                 return a.isUlt < b.isUlt
             end
@@ -2845,17 +2826,53 @@ local function performAttackCycle(forcedTarget)
             return a.cost > b.cost
         end)
     end
+    if #needCESkills > 1 then
+        table.sort(needCESkills, function(a, b)
+            if a.isUlt ~= b.isUlt then
+                return a.isUlt < b.isUlt
+            end
+            return a.missing < b.missing
+        end)
+    end
 
-    local chosenEntry = readySkills[1]
-    local skillReadyGap = (now - LastSkillAt) >= 0.95
-    local m1ReadyForSkill = m1Count >= 2 or (now - LastSkillAt) >= 2.2
-    if safeParryGap and chosenEntry and skillReadyGap and m1ReadyForSkill and dist <= (isRangedWeapon() and 95 or 28) then
+    local myBeh = getMyBehavior()
+    local critOnCd = (LocalPlayer:GetAttribute("CriticalCooldown") == true)
+        or (char:GetAttribute("CriticalCooldown") == true)
+        or (myBeh and type(myBeh.HasCooldown) == "function" and (myBeh:HasCooldown("Critical") or myBeh:HasCooldown("Heavy")))
+    local isEnemyBlocking = Runtime.isBlocking(target)
+    local critGap = isEnemyBlocking and 0.42 or 0.55
+    local canCritBurst = safeParryGap and not critOnCd and (dist <= (isRangedWeapon() and 95 or 18)) and (now - LastCritAt >= critGap)
+
+    local chosenEntry = affordableSkills[1]
+    local skillRange = isRangedWeapon() and 95 or 30
+    local canCastSkill = safeParryGap and chosenEntry ~= nil and (now - LastSkillAt) >= 0.22 and dist <= skillRange
+
+    if canCritBurst and (isEnemyBlocking or not canCastSkill) then
+        LastCritAt = now
+        Runtime.GuardActiveUntil[target] = nil
+        Runtime.Combat.M1StreakCount = 0
+        Runtime.Combat.ChargeUntil = 0
+        LastAttackAt = now + 0.04
+        releaseChargeIfActive()
+        fireInput("M1", false, Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.LookVector or (tRoot.Position - hrp.Position).Unit)
+        fireInput("Aim", true, tRoot.Position)
+        fireInput("Critical", true, {})
+        task.delay(0.04, function()
+            if Running then
+                fireInput("Critical", false, {})
+            end
+        end)
+        return
+    end
+
+    if canCastSkill then
         local chosenSkill = chosenEntry.tool
-        local holdDur = (chosenSkill:GetAttribute("HoldKey") == true) and 0.26 or 0.07
+        local holdDur = (chosenSkill:GetAttribute("HoldKey") == true) and 0.22 or 0.045
         LastSkillAt = now
         Runtime.Combat.M1StreakCount = 0
         Runtime.Combat.SkillCooldowns[chosenSkill] = now
-        LastAttackAt = now + math.max(0.06, holdDur - 0.02)
+        Runtime.Combat.ChargeUntil = 0
+        LastAttackAt = now + math.max(0.035, holdDur - 0.015)
         releaseChargeIfActive()
         fireInput("M1", false, Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.LookVector or (tRoot.Position - hrp.Position).Unit)
         fireInput("Aim", true, tRoot.Position)
@@ -2874,19 +2891,45 @@ local function performAttackCycle(forcedTarget)
         return
     end
 
+    local needSkillEntry = needCESkills[1]
+    local canChargeForSkill = hasCE
+        and needSkillEntry ~= nil
+        and #affordableSkills == 0
+        and safeParryGap
+        and ((not Config.AutoParry) or (getEarliestParryDelay() > 0.20))
+        and dist <= (isRangedWeapon() and 95 or 32)
+    if canChargeForSkill then
+        local activelyCharging = (Runtime.Combat.LastChargeSent or isChargingAttr) and now < (Runtime.Combat.ChargeUntil or 0)
+        if activelyCharging or now >= (Runtime.Combat.LastChargeWindowAt or 0) then
+            if not activelyCharging then
+                Runtime.Combat.ChargeUntil = now + 1.25
+                Runtime.Combat.LastChargeWindowAt = now + 2.45
+                fireInput("M1", false, Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.LookVector or (tRoot.Position - hrp.Position).Unit)
+            end
+            if not Runtime.Combat.LastChargeSent and not isChargingAttr then
+                Runtime.Combat.LastChargeSent = true
+                fireInput("Charge", true, {})
+            end
+            return
+        end
+    end
+
+    if Runtime.Combat.LastChargeSent or isChargingAttr then
+        Runtime.Combat.ChargeUntil = 0
+        releaseChargeIfActive()
+    end
+
     if Config.AutoParry and shouldPauseAttackForParry() then
         return
     end
-    if (now - LastAttackAt) < 0.09 then
+    if (now - LastAttackAt) < 0.045 then
         return
     end
     LastAttackAt = now
-    if (now - (Runtime.Combat.LastM1CountedAt or 0)) >= 0.24 then
-        Runtime.Combat.LastM1CountedAt = now
-        Runtime.Combat.M1StreakCount = m1Count + 1
-    end
+    Runtime.Combat.LastM1CountedAt = now
+    Runtime.Combat.M1StreakCount = (Runtime.Combat.M1StreakCount or 0) + 1
     fireInput("M1", true, getM1Payload())
-    task.delay(0.055, function()
+    task.delay(0.025, function()
         if Running and not (Config.AutoParry and shouldPauseAttackForParry()) then
             local cam = Workspace.CurrentCamera
             local lv = (cam and cam.CFrame.LookVector) or (tRoot and tRoot.Parent and hrp and hrp.Parent and (tRoot.Position - hrp.Position).Unit) or Vector3.new(0, 0, -1)
@@ -6810,9 +6853,8 @@ Runtime.UI.SystemSec:Button({
     end,
 })
 
-Runtime.UI.MiscTab:Divider()
-
-Runtime.UI.GradeSec = Runtime.UI.MiscTab:Section({ Title = "Grade", Opened = true })
+Runtime.UI.GradeTab = Window:Tab({ Title = "Grade", Icon = "award" })
+Runtime.UI.GradeSec = Runtime.UI.GradeTab:Section({ Title = "Grade", Opened = true })
 Runtime.UI.SorcererGradeToggle = Runtime.UI.GradeSec:Toggle({
     Title = "Jujutsu Sorcerer",
     Value = Config.AutoGradeSorcerer,
@@ -6844,7 +6886,8 @@ Runtime.UI.KillerGradeToggle = Runtime.UI.GradeSec:Toggle({
     end,
 })
 
-Runtime.UI.TenShadowSec = Runtime.UI.MiscTab:Section({ Title = "Ten Shadow", Opened = true })
+Runtime.UI.TenShadowTab = Window:Tab({ Title = "Ten Shadow", Icon = "moon" })
+Runtime.UI.TenShadowSec = Runtime.UI.TenShadowTab:Section({ Title = "Ten Shadow", Opened = true })
 Runtime.UI.TenShadowSec:Toggle({
     Title = "Ten Shadow",
     Value = Config.AutoTenShadow,
