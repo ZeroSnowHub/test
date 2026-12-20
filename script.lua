@@ -579,8 +579,6 @@ local Config = {
     AutoCollectLoot = false,
     AutoLootRange = 180,
     AutoLootMove = true,
-    MoveMode = "Tween",
-    MoveSpeed = 140,
 
     AutoRaid = false,
     SelectedRaid = "Ton Room (ton)",
@@ -616,7 +614,6 @@ local Config = {
 
     TeleportCategory = "All Locations",
     TeleportTarget = "",
-    TeleportMethod = "Instant CFrame",
 }
 
 local function trackConn(conn)
@@ -859,20 +856,16 @@ end
 
 local function moveToCFrame(hrp, targetCF)
     if not (hrp and hrp.Parent) then return end
+    local char = hrp.Parent
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Sit then
+        hum.Sit = false
+    end
     hrp.AssemblyLinearVelocity = Vector3.zero
     hrp.AssemblyAngularVelocity = Vector3.zero
-
-    local dist = (hrp.Position - targetCF.Position).Magnitude
-    if Config.MoveMode == "Instant CFrame" or dist <= 18 then
-        hrp.CFrame = targetCF
-        return
-    end
-
-    local dt = 0.05
-    local step = Config.MoveSpeed * dt
-    local alpha = math.clamp(step / dist, 0.05, 1)
-    local nextPos = hrp.Position:Lerp(targetCF.Position, alpha)
-    hrp.CFrame = CFrame.new(nextPos) * targetCF.Rotation
+    hrp.CFrame = targetCF
+    hrp.AssemblyLinearVelocity = Vector3.zero
+    hrp.AssemblyAngularVelocity = Vector3.zero
 end
 
 local function getCombatCFrame(targetRoot, mode, dist)
@@ -1993,8 +1986,8 @@ local function performAttackCycle(forcedTarget)
                 elseif dist > Config.MagnetDistance + 1.5 then
                     local mode = Config.LongAttackMode == "Above" and "Above" or "Behind"
                     local cf = getCombatCFrame(tRoot, mode, Config.MagnetDistance)
-                    hrp.AssemblyLinearVelocity = Vector3.zero
-                    hrp.CFrame = cf
+                    moveToCFrame(hrp, cf)
+                    dist = (tRoot.Position - hrp.Position).Magnitude
                 end
             elseif Config.AutoAim and dist <= 28 then
                 fireInput("Aim", true, tRoot.Position)
@@ -2715,7 +2708,8 @@ local function stepStoryQuest(char, hrp)
     if pos then
         if (pos - hrp.Position).Magnitude > 7 then
             moveToCFrame(hrp, CFrame.new(pos + Vector3.new(0, 2.5, 0)))
-        elseif pr then
+        end
+        if pr and (pos - hrp.Position).Magnitude <= (pr.MaxActivationDistance + 4) then
             safeFirePrompt(pr)
         end
         return true
@@ -2848,16 +2842,15 @@ local function stepMissions(char, hrp)
             if eRoot then
                 local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
                 moveToCFrame(hrp, cf)
-                if dist <= 14 then
-                    performAttackCycle(enemy)
-                end
+                performAttackCycle(enemy)
                 return true
             end
         end
         if pos then
             if (pos - hrp.Position).Magnitude > 7 then
                 moveToCFrame(hrp, CFrame.new(pos + Vector3.new(0, 3, 0)))
-            elseif obj and obj:IsA("ProximityPrompt") then
+            end
+            if obj and obj:IsA("ProximityPrompt") and (pos - hrp.Position).Magnitude <= (obj.MaxActivationDistance + 4) then
                 safeFirePrompt(obj)
             end
             return true
@@ -3028,12 +3021,9 @@ function Runtime.stepBoss(char, hrp)
     if chosen.model and not isDeadModel(chosen.model) then
         local eRoot = getEntityRoot(chosen.model)
         if eRoot then
-            local d = (eRoot.Position - hrp.Position).Magnitude
             local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
             moveToCFrame(hrp, cf)
-            if d <= 16 or isRangedWeapon() then
-                performAttackCycle(chosen.model)
-            end
+            performAttackCycle(chosen.model)
             return true
         end
     end
@@ -3046,17 +3036,17 @@ function Runtime.stepBoss(char, hrp)
         end
         if targetPos then
             local d = (targetPos - hrp.Position).Magnitude
-            if d > 12 then
+            if d > 10 then
                 moveToCFrame(hrp, CFrame.new(targetPos + Vector3.new(0, 3, 0)))
-                return true
-            elseif chosen.gate and (os.clock() - Runtime.Boss.LastPromptAt >= 1.0) then
+            end
+            if chosen.gate and (os.clock() - Runtime.Boss.LastPromptAt >= 0.8) then
                 local pr = chosen.gate:FindFirstChildWhichIsA("ProximityPrompt", true)
                 if pr and pr.Enabled then
                     Runtime.Boss.LastPromptAt = os.clock()
                     safeFirePrompt(pr)
                 end
-                return true
             end
+            return true
         end
     end
     return false
@@ -3090,16 +3080,14 @@ function Runtime.stepRaid(char, hrp)
             if Runtime.collectLoot(char, hrp) then return true end
         end
 
-        local enemy, dist = getNearestHostile(600, false, "All Hostiles")
+        local enemy = getNearestHostile(600, false, "All Hostiles")
         if enemy then
             Runtime.Raid.EndedAt = nil
             local eRoot = getEntityRoot(enemy)
             if eRoot then
                 local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
                 moveToCFrame(hrp, cf)
-                if dist <= 15 or isRangedWeapon() then
-                    performAttackCycle(enemy)
-                end
+                performAttackCycle(enemy)
                 return true
             end
         end
@@ -3203,12 +3191,12 @@ function Runtime.stepJob(char, hrp)
         if cTarget then
             local tRoot = getEntityRoot(cTarget)
             if tRoot then
-                local d = (tRoot.Position - hrp.Position).Magnitude
                 moveToCFrame(hrp, getCombatCFrame(tRoot, Config.FarmOffsetMode, Config.FarmDistance))
-                if cTarget:GetAttribute("KnockedDown") == true and d <= 8 then
+                local d = (tRoot.Position - hrp.Position).Magnitude
+                if cTarget:GetAttribute("KnockedDown") == true and d <= 9 then
                     fireInput("Execute", true, {})
                     task.delay(0.08, function() fireInput("Execute", false, {}) end)
-                elseif d <= 15 or isRangedWeapon() then
+                else
                     performAttackCycle(cTarget)
                 end
                 return true
@@ -3445,25 +3433,10 @@ function Runtime.teleportToPosition(pos)
     local char, hrp = getMyChar()
     if not char or typeof(pos) ~= "Vector3" then return end
     local destCF = CFrame.new(pos + Vector3.new(0, 3.5, 0))
-    hrp.AssemblyLinearVelocity = Vector3.zero
-    hrp.AssemblyAngularVelocity = Vector3.zero
-    local twSvc = safeService("TweenService")
-    if Config.TeleportMethod == "Tween" and twSvc then
-        local dist = (hrp.Position - destCF.Position).Magnitude
-        local dur = math.clamp(dist / math.max(Config.MoveSpeed, 60), 0.15, 8)
-        local ok, tw = pcall(function()
-            return twSvc:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), { CFrame = destCF })
-        end)
-        if ok and tw then
-            tw:Play()
-            return
-        end
-    end
-    hrp.CFrame = destCF
+    moveToCFrame(hrp, destCF)
     task.delay(0.05, function()
         if hrp and hrp.Parent then
-            hrp.AssemblyLinearVelocity = Vector3.zero
-            hrp.CFrame = destCF
+            moveToCFrame(hrp, destCF)
         end
     end)
 end
@@ -3502,15 +3475,13 @@ trackThread(task.spawn(function()
                 end
 
                 if not handled and Config.AutoFarmHostiles then
-                    local enemy, dist = getNearestHostile(Config.FarmRange, false, Config.FarmTargetFilter)
+                    local enemy = getNearestHostile(Config.FarmRange, false, Config.FarmTargetFilter)
                     if enemy then
                         local eRoot = getEntityRoot(enemy)
                         if eRoot and not isInSafeZone(eRoot.Position) then
                             local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
                             moveToCFrame(hrp, cf)
-                            if dist <= 12 then
-                                performAttackCycle(enemy)
-                            end
+                            performAttackCycle(enemy)
                         end
                     elseif Config.FarmPatrol then
                         Runtime.stepPatrol(hrp)
@@ -3910,7 +3881,7 @@ FarmSec:Toggle({
     end,
 })
 FarmSec:Toggle({
-    Title = "Move / TP to Distant Drops",
+    Title = "Teleport to Distant Drops",
     Value = true,
     Callback = function(v)
         Config.AutoLootMove = v
@@ -3929,23 +3900,6 @@ FarmSec:Toggle({
     Value = false,
     Callback = function(v)
         Config.AutoAbsorb = v
-    end,
-})
-FarmSec:Dropdown({
-    Title = "Travel Method",
-    Values = { "Tween", "Instant CFrame" },
-    Value = "Tween",
-    Multi = false,
-    Callback = function(v)
-        Config.MoveMode = v
-    end,
-})
-FarmSec:Slider({
-    Title = "Travel Speed",
-    Step = 10,
-    Value = { Min = 40, Max = 350, Default = 140 },
-    Callback = function(v)
-        Config.MoveSpeed = tonumber(v) or 140
     end,
 })
 FarmSec:Dropdown({
@@ -4397,16 +4351,6 @@ do
         end,
     })
 
-    Runtime.UI.TeleportSec:Dropdown({
-        Title = "Teleport Travel Mode",
-        Values = { "Instant CFrame", "Tween" },
-        Value = "Instant CFrame",
-        Multi = false,
-        Callback = function(v)
-            Config.TeleportMethod = v
-        end,
-    })
-
     Runtime.UI.TeleportSec:Button({
         Title = "Teleport to Selected Location",
         Icon = "map-pin",
@@ -4479,7 +4423,7 @@ SystemSec:Button({
             end
         end
         if best then
-            hrp.CFrame = best.CFrame + Vector3.new(0, 4, 0)
+            Runtime.teleportToPosition(best.Position)
         end
     end,
 })
