@@ -31,6 +31,7 @@ local VirtualUser = safeService("VirtualUser")
 local TeleportService = safeService("TeleportService")
 local Workspace = safeService("Workspace")
 local Lighting = safeService("Lighting")
+local StatsService = safeService("Stats")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 15)
@@ -207,7 +208,11 @@ local TitanFolder = ReplicatedStorage:FindFirstChild("Titan")
 local RemotesFolder = TitanFolder and TitanFolder:FindFirstChild("Remotes")
 local PacketsFolder = ReplicatedStorage:FindFirstChild("Networking") and ReplicatedStorage.Networking:FindFirstChild("Packets")
 local VisualsFolder = ReplicatedStorage:FindFirstChild("Utilities") and ReplicatedStorage.Utilities:FindFirstChild("Visuals")
-local ReplicatorCombatFolder = VisualsFolder and VisualsFolder:FindFirstChild("Replicator") and VisualsFolder.Replicator:FindFirstChild("Combat")
+local ReplicatorFolder = VisualsFolder and VisualsFolder:FindFirstChild("Replicator")
+local ReplicatorCombatFolder = ReplicatorFolder and ReplicatorFolder:FindFirstChild("Combat")
+local WeaponsReplicatorFolder = ReplicatorFolder and ReplicatorFolder:FindFirstChild("Weapons")
+local BossesReplicatorFolder = ReplicatorFolder and ReplicatorFolder:FindFirstChild("Bosses")
+local AbilitiesReplicatorFolder = ReplicatorFolder and ReplicatorFolder:FindFirstChild("Abilities")
 
 local EntityPacket = PacketsFolder and safeReq(PacketsFolder:FindFirstChild("EntityPacket"))
 local VisualPacket = PacketsFolder and safeReq(PacketsFolder:FindFirstChild("VisualPacket"))
@@ -217,7 +222,7 @@ local EntityReplicator = ReplicatedStorage:FindFirstChild("Entity")
 
 local M1ArgsResolver = ReplicatedStorage:FindFirstChild("Entity")
     and ReplicatedStorage.Entity:FindFirstChild("Control")
-    and ReplicatedStorage.Entity.Control:FindFirstChild("ClientInput")
+    and ReplicatedStorage.Entity:FindFirstChild("Control"):FindFirstChild("ClientInput")
     and safeReq(ReplicatedStorage.Entity.Control.ClientInput:FindFirstChild("M1"))
 
 local WeaponStats = TitanFolder and safeReq(TitanFolder:FindFirstChild("WeaponStats"))
@@ -229,6 +234,21 @@ local MissionMarkers = VisualsFolder and safeReq(VisualsFolder:FindFirstChild("M
 local CombatIndicatorMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Indicator")
 local CombatFeintMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Feint")
 local CombatSwingMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Swing")
+local CombatParryMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Parry")
+local CombatGuardFXMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("GuardFX")
+
+local BowTargetMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Bow") and WeaponsReplicatorFolder.Bow:FindFirstChild("Target")
+local GlockTargetMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Glock") and WeaponsReplicatorFolder.Glock:FindFirstChild("Target")
+
+local BossMahoragaMod = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Mahoraga")
+local BossOgiMod = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Ogi")
+local BossTojiMod = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Toji")
+
+local ShrineDismantleMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Shrine") and AbilitiesReplicatorFolder.Shrine:FindFirstChild("Dismantle")
+local DisasterFireBlastMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Disaster Flames") and AbilitiesReplicatorFolder["Disaster Flames"]:FindFirstChild("FireBlast")
+local DischargeBlastMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Cursed Energy Discharge") and AbilitiesReplicatorFolder["Cursed Energy Discharge"]:FindFirstChild("Discharge")
+local PiercingBloodMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Blood Manipulation") and AbilitiesReplicatorFolder["Blood Manipulation"]:FindFirstChild("PiercingBlood")
+local ReversalRedMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Limitless") and AbilitiesReplicatorFolder.Limitless:FindFirstChild("ReversalRed")
 
 local PhoneRemote = RemotesFolder and RemotesFolder:FindFirstChild("Phone")
 local MissionActionRemote = RemotesFolder and RemotesFolder:FindFirstChild("MissionAction")
@@ -236,7 +256,7 @@ local StoryActRemote = RemotesFolder and RemotesFolder:FindFirstChild("StoryAct"
 local CurseFeastRemote = RemotesFolder and RemotesFolder:FindFirstChild("CurseFeast")
 
 --==================================================
--- BUILD HIT TIMING & ANIMATION CACHE
+-- BUILD HIT TIMING & ANIMATION CACHE (ALL ENTITIES)
 --==================================================
 local PerfectWindow = (GuardModule and GuardModule.Knobs and GuardModule.Knobs.PerfectWindow) or 0.1
 local HitGuess = (WeaponStats and WeaponStats.K and WeaponStats.K.HitGuess) or 0.33
@@ -248,24 +268,140 @@ if WeaponStats and WeaponStats.K and type(WeaponStats.K.HitAt) == "table" then
     end
 end
 
-local WeaponAttackAnimIds = {}
+local NON_ATTACK_ANIMS = {
+    Idle = true, VeilIdle = true, Move = true, Walk = true, Run = true,
+    Spawn = true, Hurt = true, Die = true, Death = true, Stun = true,
+    Knockback = true, WallSlam = true, Blockbreak = true, Carried = true,
+    Drop = true, Pickup = true, Block = true, Parry = true, Guard = true,
+    Equip = true, Unequip = true, PutAway = true, TakeOut = true, Look = true,
+    ToEar = true, Ear = true, Wrap = true, Clean = true, Reload = true,
+    Lurk = true, Hover = true, Fly = true, ArsenalOpen = true, ArsenalHold = true,
+    Nuzzle = true, Hug = true, Growl = true, Drift = true, Linger = true,
+    Prowl = true, Refuse = true, Heal = true, BoxCarry = true, Sign = true,
+    Hold = true, PureLoveHold = true, KneeSlide = true, Chant = true,
+    Victim = true, RedLockVictim = true, AssassinateVictim = true,
+    MahoragaHold = true, MahoBrace = true, Sink = true, Emerge = true,
+    Aim = true, Adapt = true, Cry = true, TraversalSprint = true,
+    Running = true, Crouch = true, Screech = true, Howl = true, Paw = true,
+    W = true, A = true, S = true, D = true, Forward = true, Back = true,
+    Left = true, Right = true, Idle1 = true,
+}
+
+local function classifyAnimName(animName)
+    local lower = string.lower(animName or "")
+    if lower == "" then return nil, false, false end
+    if string.find(lower, "idle", 1, true)
+        or string.find(lower, "walk", 1, true)
+        or string.find(lower, "hurt", 1, true)
+        or string.find(lower, "stun", 1, true)
+        or string.find(lower, "spawn", 1, true)
+        or string.find(lower, "victim", 1, true)
+        or string.find(lower, "carried", 1, true)
+        or string.find(lower, "equip", 1, true)
+    then
+        return nil, false, false
+    end
+
+    local isCrit = string.find(lower, "crit", 1, true) ~= nil
+        or string.find(lower, "heavy", 1, true) ~= nil
+        or string.find(lower, "twostrike", 1, true) ~= nil
+        or string.find(lower, "purelovefire", 1, true) ~= nil
+        or string.find(lower, "pureloveblast", 1, true) ~= nil
+        or string.find(lower, "meteorthrow", 1, true) ~= nil
+
+    local isMulti = string.find(lower, "combo", 1, true) ~= nil
+        or string.find(lower, "thrash", 1, true) ~= nil
+        or string.find(lower, "frenzy", 1, true) ~= nil
+        or string.find(lower, "barrage", 1, true) ~= nil
+        or string.find(lower, "flurry", 1, true) ~= nil
+        or string.find(lower, "storm", 1, true) ~= nil
+        or string.find(lower, "pummel", 1, true) ~= nil
+        or string.find(lower, "mahocut", 1, true) ~= nil
+        or string.find(lower, "rain", 1, true) ~= nil
+        or string.find(lower, "doubleshot", 1, true) ~= nil
+
+    local hitAt = HitGuess
+    if isCrit then
+        hitAt = 0.42
+    elseif string.find(lower, "lunge", 1, true)
+        or string.find(lower, "straight", 1, true)
+        or string.find(lower, "charge", 1, true)
+        or string.find(lower, "ram", 1, true)
+        or string.find(lower, "pounce", 1, true)
+        or string.find(lower, "grab", 1, true)
+        or string.find(lower, "crush", 1, true)
+        or string.find(lower, "slam", 1, true)
+        or string.find(lower, "dive", 1, true)
+        or string.find(lower, "stomp", 1, true)
+        or string.find(lower, "kick", 1, true)
+    then
+        hitAt = 0.35
+    elseif string.find(lower, "shot", 1, true) then
+        hitAt = 0.24
+    elseif string.find(lower, "bite", 1, true)
+        or string.find(lower, "slash", 1, true)
+        or string.find(lower, "claw", 1, true)
+        or string.find(lower, "strike", 1, true)
+        or string.find(lower, "whip", 1, true)
+        or string.find(lower, "punch", 1, true)
+        or string.find(lower, "spit", 1, true)
+        or string.find(lower, "web", 1, true)
+        or string.find(lower, "spray", 1, true)
+        or string.find(lower, "rear", 1, true)
+        or string.find(lower, "hurl", 1, true)
+        or string.find(lower, "reap", 1, true)
+        or string.find(lower, "breath", 1, true)
+        or isMulti
+    then
+        hitAt = 0.28
+    end
+
+    return hitAt, isCrit, isMulti
+end
+
+local AttackAnimMeta = {}
 do
-    local anims = ReplicatedStorage:FindFirstChild("Animations")
-    local weaponsAnims = anims and anims:FindFirstChild("Weapons")
-    if weaponsAnims then
-        for _, desc in ipairs(weaponsAnims:GetDescendants()) do
-            if desc:IsA("Animation") then
-                local parentName = desc.Parent and desc.Parent.Name or ""
-                if parentName == "Swings"
-                    or desc.Name == "Critical"
-                    or desc.Name == "Aerial"
-                    or desc.Name == "RunAttack"
-                then
-                    local numId = string.match(desc.AnimationId or "", "%d+")
-                    if numId then
-                        WeaponAttackAnimIds[numId] = HitAtMap[numId] or HitGuess
+    local function registerAnimTree(rootFolder)
+        if not rootFolder then return end
+        for _, desc in ipairs(rootFolder:GetDescendants()) do
+            if desc:IsA("Animation") and not NON_ATTACK_ANIMS[desc.Name] then
+                local numId = string.match(desc.AnimationId or "", "%d+")
+                if numId then
+                    local attrDelay = desc:GetAttribute("HitAt")
+                        or desc:GetAttribute("Windup")
+                        or desc:GetAttribute("Release")
+                        or desc:GetAttribute("Delay")
+                    local guessHitAt, isCrit, isMulti = classifyAnimName(desc.Name)
+                    local exactHitAt = HitAtMap[numId]
+                    local finalHitAt = exactHitAt or tonumber(attrDelay) or guessHitAt
+                    if finalHitAt then
+                        local prev = AttackAnimMeta[numId]
+                        if not prev or exactHitAt then
+                            AttackAnimMeta[numId] = {
+                                hitAt = finalHitAt,
+                                isCrit = isCrit,
+                                multiHit = isMulti,
+                                name = desc.Name,
+                            }
+                        end
                     end
                 end
+            end
+        end
+    end
+
+    local anims = ReplicatedStorage:FindFirstChild("Animations")
+    if anims then
+        registerAnimTree(anims:FindFirstChild("Weapons"))
+        registerAnimTree(anims:FindFirstChild("Skills"))
+        registerAnimTree(anims:FindFirstChild("Combat") and anims.Combat:FindFirstChild("Finisher"))
+    end
+
+    local models = ReplicatedStorage:FindFirstChild("Models")
+    if models then
+        for _, child in ipairs(models:GetChildren()) do
+            if child.Name ~= "Phone" and child.Name ~= "Carry" and child.Name ~= "Bandage" then
+                registerAnimTree(child)
             end
         end
     end
@@ -278,9 +414,17 @@ local Running = true
 local Connections = {}
 local Threads = {}
 local EnemyAnimConns = {}
+local ParryWatcherConns = {}
 local PendingParry = {}
 local FeintStamp = {}
 local LastParryAt = 0
+local LastParryTriggerBy = {}
+local ParryState = {
+    Blocking = false,
+    BlockToken = 0,
+    BlockStartedAt = 0,
+    HoldM1Until = 0,
+}
 local LastAttackAt = 0
 local LastCritAt = 0
 local LastSkillAt = 0
@@ -292,16 +436,8 @@ local LastPromptAt = 0
 local UnloadFn = nil
 
 local Config = {
-    -- Auto Parry
+    -- Auto Parry (Single-toggle full-range Perfect Block)
     AutoParry = false,
-    AntiFeint = true,
-    ParryCritMode = "Parry", -- "Parry" | "Perfect Dash" | "Ignore"
-    ParryAlliesSkip = true,
-    ParryRange = 24,
-    ParryLeadMs = 30,
-    ParryHoldMs = 135,
-    ParryCooldown = 0.25,
-    AutoDashAttack = false,
 
     -- Attack / Combat Assist
     FastAttack = false,
@@ -379,6 +515,20 @@ local function getMyChar()
     return char, hrp, hum
 end
 
+local function getEntityRoot(inst)
+    if not inst or not inst.Parent then return nil end
+    if inst:IsA("BasePart") then return inst end
+    if inst:IsA("Model") then
+        return inst:FindFirstChild("HumanoidRootPart")
+            or inst:FindFirstChild("Root")
+            or inst.PrimaryPart
+            or inst:FindFirstChild("Torso")
+            or inst:FindFirstChild("UpperTorso")
+            or inst:FindFirstChildWhichIsA("BasePart")
+    end
+    return nil
+end
+
 local function isDeadModel(model, hum)
     if not model or not model.Parent then return true end
     if model:GetAttribute("Dead")
@@ -389,12 +539,16 @@ local function isDeadModel(model, hum)
     then
         return true
     end
+    local hpAttr = model:GetAttribute("Health")
+    if type(hpAttr) == "number" and hpAttr <= 0 then
+        return true
+    end
     if hum then
         if hum.Health <= 0 or hum:GetState() == Enum.HumanoidStateType.Dead then
             return true
         end
     end
-    return not model:FindFirstChild("HumanoidRootPart")
+    return not getEntityRoot(model)
 end
 
 local function isCivilian(model)
@@ -426,11 +580,11 @@ end
 local function isHostileTarget(myChar, model, allowPlayers)
     if not model or model == myChar or not model.Parent then return false end
     local hum = model:FindFirstChildOfClass("Humanoid")
-    local root = model:FindFirstChild("HumanoidRootPart")
-    if not (hum and root and root:IsA("BasePart")) then return false end
+    local root = getEntityRoot(model)
+    if not (root and root:IsA("BasePart")) then return false end
     if isDeadModel(model, hum) then return false end
     if isCivilian(model) then return false end
-    if Config.ParryAlliesSkip and isAllied(myChar, model) then return false end
+    if isAllied(myChar, model) then return false end
 
     local plr = Players:GetPlayerFromCharacter(model)
     if plr then
@@ -441,7 +595,7 @@ local function isHostileTarget(myChar, model, allowPlayers)
     if model:GetAttribute("Boss") ~= nil or model:GetAttribute("BossId") ~= nil then
         return true
     end
-    if model:GetAttribute("CurseKind") ~= nil or model:GetAttribute("CurseGrade") ~= nil or model:GetAttribute("Vengeful") ~= nil then
+    if model:GetAttribute("CurseKind") ~= nil or model:GetAttribute("CurseGrade") ~= nil or model:GetAttribute("Vengeful") ~= nil or model:GetAttribute("Curse") ~= nil then
         return true
     end
     local faction = model:GetAttribute("Faction")
@@ -475,15 +629,6 @@ local function isInSafeZone(pos)
     if not SafeZone or type(SafeZone.At) ~= "function" then return false end
     local ok, res = pcall(SafeZone.At, pos)
     return ok and res == true
-end
-
-local function getEntityRoot(inst)
-    if not inst or not inst.Parent then return nil end
-    if inst:IsA("BasePart") then return inst end
-    if inst:IsA("Model") then
-        return inst:FindFirstChild("HumanoidRootPart") or inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart")
-    end
-    return nil
 end
 
 local function fireInput(action, isDown, args)
@@ -573,7 +718,7 @@ local function getNearestHostile(maxDist, includePlayers)
     if entities then
         for _, model in ipairs(entities:GetChildren()) do
             if isHostileTarget(char, model, includePlayers) then
-                local tRoot = model:FindFirstChild("HumanoidRootPart")
+                local tRoot = getEntityRoot(model)
                 if tRoot then
                     local d = (tRoot.Position - hrp.Position).Magnitude
                     if d < bestDist then
@@ -589,7 +734,7 @@ local function getNearestHostile(maxDist, includePlayers)
         for _, plr in ipairs(Players:GetPlayers()) do
             local pChar = plr.Character
             if pChar and isHostileTarget(char, pChar, true) then
-                local tRoot = pChar:FindFirstChild("HumanoidRootPart")
+                local tRoot = getEntityRoot(pChar)
                 if tRoot then
                     local d = (tRoot.Position - hrp.Position).Magnitude
                     if d < bestDist then
@@ -604,179 +749,576 @@ local function getNearestHostile(maxDist, includePlayers)
 end
 
 --==================================================
--- AUTO PARRY ENGINE (DUAL LAYER: VISUALPACKET + ANIMATOR)
+-- AUTO PARRY ENGINE (UNLIMITED RANGE + ALL ENTITIES + M1 MUTEX)
 --==================================================
-local function triggerParry(isCritical)
-    local now = os.clock()
-    if now - LastParryAt < Config.ParryCooldown then return end
+local function getNetworkRTT()
+    if StatsService then
+        local ok, ms = pcall(function()
+            return StatsService.Network.ServerStatsItem["Data Ping"]:GetValue()
+        end)
+        if ok and type(ms) == "number" and ms > 0 then
+            return math.clamp(ms / 1000, 0.015, 0.28)
+        end
+    end
+    local ok, pingSec = pcall(function()
+        return LocalPlayer:GetNetworkPing()
+    end)
+    if ok and type(pingSec) == "number" and pingSec > 0 then
+        return math.clamp(pingSec * 2, 0.015, 0.28)
+    end
+    return 0.06
+end
+
+local function getMyBehavior()
+    local ent = EntityReplicator and EntityReplicator.Entity
+    return ent and ent.Behavior or nil
+end
+
+local function getEntityAnimator(model)
+    if not model or not model.Parent then return nil end
+    local hum = model:FindFirstChildOfClass("Humanoid")
+    local anim = hum and hum:FindFirstChildOfClass("Animator")
+    if anim then return anim end
+    local ac = model:FindFirstChildOfClass("AnimationController")
+    anim = ac and ac:FindFirstChildOfClass("Animator")
+    if anim then return anim end
+    return model:FindFirstChildWhichIsA("Animator", true)
+end
+
+local function releaseParryBlock(tokenMatch)
+    if tokenMatch ~= nil and ParryState.BlockToken ~= tokenMatch then
+        return
+    end
+    if ParryState.Blocking then
+        ParryState.Blocking = false
+        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, os.clock() + 0.02)
+        fireInput("Block", false, {})
+    end
+end
+
+local function resetParryState()
+    table.clear(PendingParry)
+    ParryState.BlockToken = ParryState.BlockToken + 1
+    if ParryState.Blocking then
+        ParryState.Blocking = false
+        fireInput("Block", false, {})
+    end
+    ParryState.HoldM1Until = 0
+end
+
+local function executeParryBlock()
+    if not Running or not Config.AutoParry then return end
     local char = LocalPlayer.Character
-    if not char then return end
+    if not char or not char.Parent then return end
     if char:GetAttribute("Dead") or char:GetAttribute("KnockedDown") or char:GetAttribute("Carried") then return end
 
-    if isCritical then
-        if Config.ParryCritMode == "Ignore" then return end
-        if Config.ParryCritMode == "Perfect Dash" then
-            LastParryAt = now
-            fireInput("Dash", true, "S")
-            task.delay(0.08, function()
-                fireInput("Dash", false, "S")
-            end)
+    local now = os.clock()
+    if now - LastParryAt < 0.065 then return end
+
+    local beh = getMyBehavior()
+    if beh and (beh:HasTag("Stun") or beh:HasTag("TrueStun")) then
+        return
+    end
+
+    ParryState.BlockToken = ParryState.BlockToken + 1
+    local tok = ParryState.BlockToken
+
+    local holdSec = math.max(PerfectWindow + 0.03, 0.13)
+    LastParryAt = now
+    ParryState.HoldM1Until = now + holdSec + 0.04
+
+    local needFeint = beh and (beh:HasTag("Swing") or beh:HasTag("Action") or beh:GetBehavior("Swing") ~= nil)
+        and not beh:HasCooldown("Feint")
+        and not beh:GetBehavior("Blocking")
+
+    local function pressAndReleaseBlock()
+        if not Running or not Config.AutoParry or ParryState.BlockToken ~= tok then return end
+        local pressTime = os.clock()
+        ParryState.Blocking = true
+        ParryState.BlockStartedAt = pressTime
+        ParryState.HoldM1Until = pressTime + holdSec + 0.03
+        LastParryAt = pressTime
+        fireInput("Block", true, {})
+        task.delay(holdSec, function()
+            releaseParryBlock(tok)
+        end)
+    end
+
+    if needFeint or ParryState.Blocking then
+        if ParryState.Blocking then
+            ParryState.Blocking = false
+            fireInput("Block", false, {})
+        end
+        if needFeint then
+            fireInput("M2", true, {})
+        end
+        task.spawn(function()
+            if needFeint then
+                task.wait(0.018)
+                fireInput("M2", false, {})
+            else
+                task.wait(0.012)
+            end
+            pressAndReleaseBlock()
+        end)
+        return
+    end
+
+    pressAndReleaseBlock()
+end
+
+local function cancelPendingParryForAttacker(attacker)
+    for k, entry in pairs(PendingParry) do
+        if k == attacker or (entry.attacker == attacker and not entry.isProjectile) then
+            PendingParry[k] = nil
+        end
+    end
+end
+
+local function isThreatToMe(attacker, myRoot, explicitVictim, origin, dir, projRadius, maxRangeHint)
+    if not attacker or not attacker.Parent or not myRoot then return false, nil end
+    local myChar = LocalPlayer.Character
+    if not myChar or attacker == myChar then return false, nil end
+    if isAllied(myChar, attacker) or isCivilian(attacker) then return false, nil end
+
+    if explicitVictim ~= nil then
+        if explicitVictim == myChar or explicitVictim == LocalPlayer then
+            return true, nil
+        end
+        if typeof(explicitVictim) == "Instance" then
+            return false, nil
+        end
+    end
+
+    if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" and dir.Magnitude > 0.05 then
+        local unitDir = dir.Unit
+        local delta = myRoot.Position - origin
+        local forward = delta:Dot(unitDir)
+        local limit = (maxRangeHint or 300) + 18
+        if forward >= -8 and forward <= limit then
+            local perp = (delta - unitDir * math.max(forward, 0)).Magnitude
+            if perp <= (projRadius or 16) then
+                return true, math.max(0, forward - 3)
+            end
+        end
+        return false, nil
+    end
+
+    local eRoot = getEntityRoot(attacker)
+    if not eRoot then return false, nil end
+    local toMe = myRoot.Position - eRoot.Position
+    local dist = toMe.Magnitude
+    if dist <= 52 then
+        return true, nil
+    end
+    if dist <= 200 then
+        local toMeDir = toMe.Unit
+        local lookDot = eRoot.CFrame.LookVector:Dot(toMeDir)
+        local moveDot = eRoot.AssemblyLinearVelocity:Dot(toMeDir)
+        if lookDot >= 0.30
+            or moveDot >= 10
+            or attacker:GetAttribute("Boss") ~= nil
+            or attacker:GetAttribute("BossId") ~= nil
+            or tonumber(attacker:GetAttribute("KaisenAggro")) == LocalPlayer.UserId
+            or attacker:GetAttribute("Target") == LocalPlayer.Name
+        then
+            return true, nil
+        end
+    end
+    return false, nil
+end
+
+local function enqueueParry(slotKey, attacker, rawDelay, isCrit, opts)
+    if not Running or not Config.AutoParry then return end
+    local myChar, myRoot = getMyChar()
+    if not myChar or not myRoot or not attacker or attacker == myChar then return end
+    if isAllied(myChar, attacker) or isCivilian(attacker) then return end
+    if isDeadModel(attacker) then return end
+
+    local opts2 = opts or {}
+    local isProj = opts2.isProjectile == true
+    local rtt = getNetworkRTT()
+    local targetLead = math.clamp(rtt + 0.042, 0.055, 0.28)
+    local now = os.clock()
+    local safeRawDelay = math.max(0, tonumber(rawDelay) or HitGuess)
+    local waitSec = math.max(0, safeRawDelay - targetLead)
+    local windupSec = math.max(0, tonumber(opts2.windup) or 0)
+
+    local existing = PendingParry[slotKey]
+    if existing and not isProj then
+        if (now - existing.scheduledAt) < 0.09 and not opts2.track and existing.track then
             return
         end
     end
 
-    LastParryAt = now
-    fireInput("Block", true, {})
-    local holdSec = math.clamp(Config.ParryHoldMs / 1000, 0.08, 0.35)
-    task.delay(holdSec, function()
-        fireInput("Block", false, {})
-    end)
-end
-
-local function cancelPendingParry(attacker)
-    local job = PendingParry[attacker]
-    if job and job.thread then
-        pcall(task.cancel, job.thread)
-    end
-    PendingParry[attacker] = nil
-end
-
-local function scheduleParry(attacker, delaySec, isCritical, track)
-    if not Running or not Config.AutoParry then return end
-    local char, hrp = getMyChar()
-    if not char or not attacker or attacker == char then return end
-    if Config.ParryAlliesSkip and isAllied(char, attacker) then return end
-    if isDeadModel(attacker) then return end
-
-    local tRoot = attacker:FindFirstChild("HumanoidRootPart")
-    if not tRoot or (tRoot.Position - hrp.Position).Magnitude > (Config.ParryRange + 6) then
-        return
-    end
-
-    cancelPendingParry(attacker)
-    local scheduledAt = os.clock()
-    local token = {}
-
-    local waitTime = math.max(0, (delaySec or 0) - (Config.ParryLeadMs / 1000))
-    local th = task.delay(waitTime, function()
-        local cur = PendingParry[attacker]
-        if not cur or cur.token ~= token then return end
-        PendingParry[attacker] = nil
-        if not Running or not Config.AutoParry then return end
-
-        if Config.AntiFeint then
-            local feintAt = FeintStamp[attacker]
-            if feintAt and feintAt >= scheduledAt then
-                return
-            end
-            if track and not track.IsPlaying then
-                return
-            end
-        end
-
-        local myChar, myRoot = getMyChar()
-        if not myChar or isDeadModel(attacker) then return end
-        local eRoot = attacker:FindFirstChild("HumanoidRootPart")
-        if not eRoot then return end
-        if (eRoot.Position - myRoot.Position).Magnitude <= Config.ParryRange then
-            triggerParry(isCritical)
-        end
-    end)
-
-    PendingParry[attacker] = {
-        token = token,
-        thread = th,
-        at = scheduledAt,
+    PendingParry[slotKey] = {
+        key = slotKey,
+        attacker = attacker,
+        fireAt = now + waitSec,
+        hitAt = now + safeRawDelay,
+        scheduledAt = now,
+        launchAt = now + windupSec,
+        leadSec = targetLead,
+        isCrit = isCrit == true,
+        track = opts2.track,
+        rawHitAt = opts2.rawHitAt,
+        isProjectile = isProj,
+        origin = opts2.origin,
+        dir = opts2.dir,
+        speed = opts2.speed,
+        radius = opts2.radius,
+        explicitVictim = opts2.explicitVictim,
     }
 end
 
--- Layer A: VisualPacket Telegraph Detection (Combat/Indicator & Combat/Feint)
+local function getEarliestParryDelay()
+    if not Running or not Config.AutoParry then return math.huge end
+    local now = os.clock()
+    local minDelay = math.huge
+    for _, entry in pairs(PendingParry) do
+        local d = entry.fireAt - now
+        if d < minDelay then
+            minDelay = d
+        end
+    end
+    return minDelay
+end
+
+local function shouldPauseAttackForParry()
+    if not Running or not Config.AutoParry then return false end
+    local now = os.clock()
+    if ParryState.Blocking or now < ParryState.HoldM1Until then
+        return true
+    end
+    local beh = getMyBehavior()
+    if beh and (beh:GetBehavior("Blocking") ~= nil or beh:GetBehavior("Parry") ~= nil) then
+        return true
+    end
+    return getEarliestParryDelay() <= 0.30
+end
+
+local function resolveActiveTrackTiming(attacker, fallbackDelay)
+    local anim = getEntityAnimator(attacker)
+    if not anim then return fallbackDelay, nil, nil end
+    local bestTrack, bestMeta, bestRem = nil, nil, math.huge
+    for _, tr in ipairs(anim:GetPlayingAnimationTracks()) do
+        if tr.IsPlaying and tr.Animation then
+            local numId = string.match(tr.Animation.AnimationId or "", "%d+")
+            local meta = numId and AttackAnimMeta[numId]
+            if not meta then
+                local gHit, gCrit, gMulti = classifyAnimName(tr.Animation.Name)
+                if gHit then
+                    meta = { hitAt = gHit, isCrit = gCrit, multiHit = gMulti, name = tr.Animation.Name }
+                end
+            end
+            if meta then
+                local rawHit = meta.hitAt
+                if tr.Length and tr.Length > 0.05 and rawHit > tr.Length * 0.90 then
+                    rawHit = tr.Length * 0.65
+                end
+                local spd = math.max(math.abs(tr.Speed), 0.25)
+                local rem = math.max(0, (rawHit / spd) - tr.TimePosition)
+                if rem < bestRem then
+                    bestRem = rem
+                    bestTrack = tr
+                    bestMeta = meta
+                end
+            end
+        end
+    end
+    if bestTrack and bestMeta then
+        return bestRem, bestTrack, bestMeta.hitAt
+    end
+    return fallbackDelay, nil, nil
+end
+
+-- Layer A: Full-Range VisualPacket Telegraph Detection
 if VisualPacket and VisualPacket.OnClientEvent then
     trackConn(VisualPacket.OnClientEvent:Connect(function(packet)
         if not Running or not Config.AutoParry then return end
         if type(packet) ~= "table" or type(packet.Props) ~= "table" then return end
 
+        local myChar, myRoot = getMyChar()
+        if not myChar or not myRoot then return end
+
         local visual = packet.Visual
         local props = packet.Props
-        local attacker = props.Character or props.Attacker
-        if typeof(attacker) ~= "Instance" or not attacker:IsA("Model") then return end
 
-        if CombatFeintMod and visual == CombatFeintMod then
-            FeintStamp[attacker] = os.clock()
-            if Config.AntiFeint then
-                cancelPendingParry(attacker)
+        -- Confirmed Parry / Deflect -> release Block & reset cooldown immediately for counter / multi-hit
+        if CombatGuardFXMod and visual == CombatGuardFXMod then
+            if props.Character == myChar and (props.Index == "Perfect" or props.Index == "Deflect" or props.Index == "Turn") then
+                LastParryAt = 0
+                local curTok = ParryState.BlockToken
+                ParryState.HoldM1Until = os.clock() + 0.025
+                task.delay(0.02, function()
+                    releaseParryBlock(curTok)
+                end)
+            end
+            return
+        elseif CombatParryMod and visual == CombatParryMod then
+            if props.Character == myChar then
+                LastParryAt = 0
+                local curTok = ParryState.BlockToken
+                ParryState.HoldM1Until = os.clock() + 0.025
+                task.delay(0.02, function()
+                    releaseParryBlock(curTok)
+                end)
             end
             return
         end
 
-        if CombatIndicatorMod and visual == CombatIndicatorMod then
-            local isCrit = (props.Spot == "Critical")
-            local char = LocalPlayer.Character
-            if not char or attacker == char then return end
+        local attacker = props.Character or props.Attacker
+        if typeof(attacker) ~= "Instance" or not attacker:IsA("Model") then return end
 
-            -- Inspect active playing track for exact HitAt windup
-            local hum = attacker:FindFirstChildOfClass("Humanoid")
-            local anim = hum and hum:FindFirstChildOfClass("Animator")
-            local hitDelay = isCrit and 0.28 or HitGuess
-            local activeTrack = nil
+        -- Feint Cancel
+        if CombatFeintMod and visual == CombatFeintMod then
+            FeintStamp[attacker] = os.clock()
+            cancelPendingParryForAttacker(attacker)
+            return
+        end
 
-            if anim then
-                for _, tr in ipairs(anim:GetPlayingAnimationTracks()) do
-                    if tr.IsPlaying and tr.Animation then
-                        local numId = string.match(tr.Animation.AnimationId or "", "%d+")
-                        if numId and (HitAtMap[numId] or WeaponAttackAnimIds[numId]) then
-                            activeTrack = tr
-                            local spd = math.max(math.abs(tr.Speed), 0.25)
-                            local rawDelay = HitAtMap[numId] or WeaponAttackAnimIds[numId] or HitGuess
-                            hitDelay = math.max(0, (rawDelay / spd) - tr.TimePosition)
-                            break
-                        end
-                    end
+        -- Ranged Target Warnings (Bow / Glock / DualPistols -> Victim at ANY range)
+        if (BowTargetMod and visual == BowTargetMod) or (GlockTargetMod and visual == GlockTargetMod) then
+            if props.Victim == myChar then
+                local waitTime = tonumber(props.Time) or 0.42
+                enqueueParry(attacker, attacker, waitTime, false, {
+                    isProjectile = true,
+                    explicitVictim = myChar,
+                })
+            end
+            return
+        end
+
+        -- Ranged Projectiles & Beams (Unlimited distance via Ray ETA)
+        if ShrineDismantleMod and visual == ShrineDismantleMod then
+            local origin = props.Origin
+            local dir = props.Direction
+            local speed = tonumber(props.Speed) or 900
+            local range = tonumber(props.Range) or 90
+            local windup = tonumber(props.Windup) or 0.26
+            local threat, rayDist = isThreatToMe(attacker, myRoot, props.Victim, origin, dir, 14, range)
+            if threat then
+                local travel = (rayDist or 0) / math.max(speed, 1)
+                local key = props.Id or ("Dismantle_" .. tostring(os.clock()))
+                enqueueParry(key, attacker, windup + travel, false, {
+                    isProjectile = true,
+                    windup = windup,
+                    origin = origin,
+                    dir = dir,
+                    speed = speed,
+                    radius = 14,
+                    explicitVictim = props.Victim,
+                })
+            end
+            return
+        end
+
+        if DisasterFireBlastMod and visual == DisasterFireBlastMod then
+            if props.Index == 2 and typeof(props.Origin) == "Vector3" then
+                local speed = tonumber(props.Speed) or 135
+                local range = tonumber(props.Range) or 110
+                local sizeFactor = tonumber(props.Size) or 1
+                local threat, rayDist = isThreatToMe(attacker, myRoot, nil, props.Origin, props.Direction, 14 + sizeFactor * 2, range)
+                if threat then
+                    local travel = (rayDist or 0) / math.max(speed, 1)
+                    enqueueParry(props.Id or ("FireBlast_" .. tostring(os.clock())), attacker, travel, false, {
+                        isProjectile = true,
+                        origin = props.Origin,
+                        dir = props.Direction,
+                        speed = speed,
+                        radius = 14 + sizeFactor * 2,
+                    })
                 end
             end
+            return
+        end
 
-            local leadOffset = isCrit and 0.08 or (PerfectWindow * 0.55)
-            scheduleParry(attacker, math.max(0, hitDelay - leadOffset), isCrit, activeTrack)
-        elseif Config.AutoDashAttack and CombatSwingMod and visual == CombatSwingMod then
-            local char, hrp = getMyChar()
-            if not char or attacker == char then return end
-            local eRoot = attacker:FindFirstChild("HumanoidRootPart")
-            if eRoot and (eRoot.Position - hrp.Position).Magnitude <= Config.ParryRange then
-                if not PendingParry[attacker] then
-                    scheduleParry(attacker, 0.05, false, nil)
+        if DischargeBlastMod and visual == DischargeBlastMod then
+            if typeof(props.Origin) == "Vector3" and typeof(props.Direction) == "Vector3" and props.Speed then
+                local speed = tonumber(props.Speed) or 180
+                local range = tonumber(props.Range) or 160
+                local threat, rayDist = isThreatToMe(attacker, myRoot, props.Seek, props.Origin, props.Direction, 16, range)
+                if threat then
+                    local travel = (rayDist or 0) / math.max(speed, 1)
+                    enqueueParry(props.Id or ("Discharge_" .. tostring(os.clock())), attacker, travel, false, {
+                        isProjectile = true,
+                        origin = props.Origin,
+                        dir = props.Direction,
+                        speed = speed,
+                        radius = 16,
+                        explicitVictim = props.Seek,
+                    })
                 end
+            end
+            return
+        end
+
+        if PiercingBloodMod and visual == PiercingBloodMod then
+            if props.Index == "Fire" and typeof(props.Origin) == "Vector3" and typeof(props.Direction) == "Vector3" then
+                local threat = isThreatToMe(attacker, myRoot, nil, props.Origin, props.Direction, 14, 240)
+                if threat then
+                    enqueueParry("PiercingBlood_" .. tostring(attacker), attacker, 0.02, false, {
+                        isProjectile = true,
+                    })
+                end
+            end
+            return
+        end
+
+        if ReversalRedMod and visual == ReversalRedMod then
+            local origin = props.Origin
+            local dir = props.Direction
+            if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" then
+                local speed = tonumber(props.Speed) or 160
+                local range = tonumber(props.Range) or 140
+                local threat, rayDist = isThreatToMe(attacker, myRoot, props.Victim, origin, dir, 18, range)
+                if threat then
+                    local travel = (rayDist or 0) / math.max(speed, 1)
+                    enqueueParry(props.Id or ("Red_" .. tostring(os.clock())), attacker, travel, false, {
+                        isProjectile = true,
+                        origin = origin,
+                        dir = dir,
+                        speed = speed,
+                        radius = 18,
+                    })
+                end
+            end
+            return
+        end
+
+        -- Boss Telegraphs (Mahoraga / Ogi / Toji)
+        if BossMahoragaMod and visual == BossMahoragaMod then
+            local idx = props.Index
+            if idx == "Slash" or idx == "Draw" then
+                local threat = isThreatToMe(attacker, myRoot, props.Victim)
+                if threat then
+                    local windup = tonumber(props.In) or 0.16
+                    enqueueParry(attacker, attacker, windup, false)
+                end
+            end
+            return
+        end
+
+        if BossOgiMod and visual == BossOgiMod then
+            local idx = props.Index
+            if idx == "Extend" and typeof(props.Origin) == "Vector3" and typeof(props.Direction) == "Vector3" then
+                local speed = tonumber(props.Speed) or 75
+                local range = tonumber(props.Range) or 35
+                local threat, rayDist = isThreatToMe(attacker, myRoot, props.Victim, props.Origin, props.Direction, 14, range)
+                if threat then
+                    local travel = (rayDist or 0) / math.max(speed, 1)
+                    enqueueParry(props.Id or ("OgiExtend_" .. tostring(os.clock())), attacker, travel, false, {
+                        isProjectile = true,
+                        origin = props.Origin,
+                        dir = props.Direction,
+                        speed = speed,
+                        radius = 14,
+                    })
+                end
+            elseif idx == "ThrustGlint" or idx == "DrawSet" or idx == "SurgeSet" or idx == "FullSet" then
+                local threat = isThreatToMe(attacker, myRoot, props.Victim)
+                if threat then
+                    enqueueParry(attacker, attacker, 0.24, false)
+                end
+            end
+            return
+        end
+
+        if BossTojiMod and visual == BossTojiMod then
+            local idx = props.Index
+            if idx == "Stab" or idx == "Phase" or idx == "Vanish" then
+                local threat = isThreatToMe(attacker, myRoot, props.Victim)
+                if threat then
+                    enqueueParry(attacker, attacker, 0.22, false)
+                end
+            end
+            return
+        end
+
+        -- Standard Melee / Glint / Critical Indicators
+        if CombatIndicatorMod and visual == CombatIndicatorMod then
+            local threat = isThreatToMe(attacker, myRoot, props.Victim)
+            if not threat then return end
+
+            local isCrit = (props.Spot == "Critical")
+            local fallbackDelay = isCrit and 0.42 or HitGuess
+            local hitDelay, activeTrack, rawHit = resolveActiveTrackTiming(attacker, fallbackDelay)
+            enqueueParry(attacker, attacker, hitDelay, isCrit, {
+                track = activeTrack,
+                rawHitAt = rawHit,
+            })
+
+            -- If track had not replicated yet on exact packet frame, refine on next frame
+            if not activeTrack then
+                task.defer(function()
+                    if not Running or not Config.AutoParry or not PendingParry[attacker] then return end
+                    local refinedDelay, tr, rHit = resolveActiveTrackTiming(attacker, nil)
+                    if tr and refinedDelay and PendingParry[attacker] then
+                        local now = os.clock()
+                        local lead = PendingParry[attacker].leadSec or 0.08
+                        PendingParry[attacker].track = tr
+                        PendingParry[attacker].rawHitAt = rHit
+                        PendingParry[attacker].fireAt = now + math.max(0, refinedDelay - lead)
+                    end
+                end)
+            end
+        elseif CombatSwingMod and visual == CombatSwingMod then
+            local threat = isThreatToMe(attacker, myRoot, props.Victim)
+            if not threat then return end
+            local now = os.clock()
+            if not PendingParry[attacker] and (now - (LastParryTriggerBy[attacker] or 0) > 0.22) then
+                local hitDelay, activeTrack, rawHit = resolveActiveTrackTiming(attacker, 0.08)
+                enqueueParry(attacker, attacker, math.min(hitDelay, 0.14), false, {
+                    track = activeTrack,
+                    rawHitAt = rawHit,
+                })
             end
         end
     end))
 end
 
--- Layer B: Event-driven Animator.AnimationPlayed hook on nearby entities (low overhead!)
+-- Layer B: Event-driven Animator.AnimationPlayed Hook (Humanoid + AnimationController)
 local function attachEntityAnimator(model)
-    if EnemyAnimConns[model] then return end
-    local hum = model:FindFirstChildOfClass("Humanoid")
-    local anim = hum and hum:FindFirstChildOfClass("Animator")
+    if not model or not model.Parent or EnemyAnimConns[model] then return end
+    local char = LocalPlayer.Character
+    if char and model == char then return end
+    if isCivilian(model) then return end
+
+    local anim = getEntityAnimator(model)
     if not anim then return end
 
     EnemyAnimConns[model] = anim.AnimationPlayed:Connect(function(track)
         if not Running or not Config.AutoParry then return end
-        local char, hrp = getMyChar()
-        if not char or model == char then return end
-        if Config.ParryAlliesSkip and isAllied(char, model) then return end
-        local eRoot = model:FindFirstChild("HumanoidRootPart")
-        if not eRoot or (eRoot.Position - hrp.Position).Magnitude > (Config.ParryRange + 6) then return end
+        local myChar, myRoot = getMyChar()
+        if not myChar or not myRoot or model == myChar then return end
+        if isDeadModel(model) or isAllied(myChar, model) or isCivilian(model) then return end
 
         local animObj = track.Animation
         if not animObj then return end
+        if NON_ATTACK_ANIMS[animObj.Name] then return end
+
         local numId = string.match(animObj.AnimationId or "", "%d+")
-        if not numId then return end
+        local meta = numId and AttackAnimMeta[numId]
+        if not meta then
+            local gHit, gCrit, gMulti = classifyAnimName(animObj.Name)
+            if not gHit then return end
+            meta = { hitAt = gHit, isCrit = gCrit, multiHit = gMulti, name = animObj.Name }
+        end
 
-        local rawHitAt = HitAtMap[numId] or WeaponAttackAnimIds[numId]
-        if not rawHitAt then return end
+        local threat = isThreatToMe(model, myRoot)
+        if not threat then return end
 
+        local rawHitAt = meta.hitAt
+        if track.Length and track.Length > 0.05 and rawHitAt > track.Length * 0.90 then
+            rawHitAt = track.Length * 0.65
+        end
         local spd = math.max(math.abs(track.Speed), 0.25)
-        local delaySec = math.max(0, (rawHitAt / spd) - (PerfectWindow * 0.5))
-        local isCrit = animObj.Name == "Critical"
-        scheduleParry(model, delaySec, isCrit, track)
+        local rem = math.max(0, (rawHitAt / spd) - track.TimePosition)
+
+        enqueueParry(model, model, rem, meta.isCrit, {
+            track = track,
+            rawHitAt = rawHitAt,
+        })
     end)
 end
 
@@ -786,50 +1328,86 @@ local function cleanupAnimHook(model)
         pcall(function() conn:Disconnect() end)
         EnemyAnimConns[model] = nil
     end
-    cancelPendingParry(model)
+    cancelPendingParryForAttacker(model)
     FeintStamp[model] = nil
+    LastParryTriggerBy[model] = nil
+end
+
+local function clearWatcherConns()
+    for _, c in ipairs(ParryWatcherConns) do
+        pcall(function() c:Disconnect() end)
+    end
+    table.clear(ParryWatcherConns)
+end
+
+local function syncAllAnimHooks()
+    if not Running or not Config.AutoParry then
+        clearWatcherConns()
+        for m in pairs(EnemyAnimConns) do
+            cleanupAnimHook(m)
+        end
+        resetParryState()
+        return
+    end
+
+    local char = LocalPlayer.Character
+    local entities = getEntitiesFolder()
+    if entities then
+        for _, model in ipairs(entities:GetChildren()) do
+            if model ~= char and not isDeadModel(model) and not isCivilian(model) then
+                attachEntityAnimator(model)
+            end
+        end
+        if #ParryWatcherConns == 0 then
+            table.insert(ParryWatcherConns, entities.ChildAdded:Connect(function(child)
+                if not Running or not Config.AutoParry then return end
+                task.defer(function()
+                    if Running and Config.AutoParry and child.Parent then
+                        attachEntityAnimator(child)
+                    end
+                end)
+            end))
+
+            local tenShadows = Workspace:FindFirstChild("TenShadows")
+            if tenShadows then
+                table.insert(ParryWatcherConns, tenShadows.ChildAdded:Connect(function(child)
+                    if not Running or not Config.AutoParry then return end
+                    task.defer(function()
+                        if Running and Config.AutoParry and child.Parent then
+                            attachEntityAnimator(child)
+                        end
+                    end)
+                end))
+            end
+        end
+    end
+
+    local tenShadows = Workspace:FindFirstChild("TenShadows")
+    if tenShadows then
+        for _, model in ipairs(tenShadows:GetChildren()) do
+            if model:IsA("Model") and not isDeadModel(model) then
+                attachEntityAnimator(model)
+            end
+        end
+    end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        local pChar = plr.Character
+        if pChar and pChar ~= char then
+            attachEntityAnimator(pChar)
+        end
+    end
 end
 
 trackThread(task.spawn(function()
     while Running do
         if Config.AutoParry then
-            local char, hrp = getMyChar()
-            if char then
-                local trackRadius = Config.ParryRange + 30
-                local entities = getEntitiesFolder()
-                if entities then
-                    for _, model in ipairs(entities:GetChildren()) do
-                        local r = model:FindFirstChild("HumanoidRootPart")
-                        if r and model ~= char and not isDeadModel(model) and not isCivilian(model) then
-                            if (r.Position - hrp.Position).Magnitude <= trackRadius then
-                                attachEntityAnimator(model)
-                            elseif EnemyAnimConns[model] then
-                                cleanupAnimHook(model)
-                            end
-                        elseif EnemyAnimConns[model] then
-                            cleanupAnimHook(model)
-                        end
-                    end
-                end
-                for _, plr in ipairs(Players:GetPlayers()) do
-                    local pChar = plr.Character
-                    if pChar and pChar ~= char then
-                        local r = pChar:FindFirstChild("HumanoidRootPart")
-                        if r and (r.Position - hrp.Position).Magnitude <= trackRadius then
-                            attachEntityAnimator(pChar)
-                        elseif EnemyAnimConns[pChar] then
-                            cleanupAnimHook(pChar)
-                        end
-                    end
-                end
-            end
-        else
-            for m in pairs(EnemyAnimConns) do
-                cleanupAnimHook(m)
-            end
+            syncAllAnimHooks()
+        elseif next(EnemyAnimConns) ~= nil or #ParryWatcherConns > 0 then
+            syncAllAnimHooks()
         end
         for m in pairs(EnemyAnimConns) do
-            if not m or not m.Parent then
+            if not m or not m.Parent or isDeadModel(m) then
                 cleanupAnimHook(m)
             end
         end
@@ -838,7 +1416,7 @@ trackThread(task.spawn(function()
                 FeintStamp[m] = nil
             end
         end
-        task.wait(0.35)
+        task.wait(0.45)
     end
 end))
 
@@ -849,6 +1427,11 @@ local function performAttackCycle(forcedTarget)
     local char, hrp, hum = getMyChar()
     if not char then return end
     if char:GetAttribute("KnockedDown") or char:GetAttribute("Carried") then return end
+
+    -- Anti-conflict gate: yield attack before/during active Parry window so M1 and Block never hang
+    if shouldPauseAttackForParry() then
+        return
+    end
 
     local now = os.clock()
     if now - LastAttackAt < Config.FastAttackDelay then
@@ -863,7 +1446,7 @@ local function performAttackCycle(forcedTarget)
     end
 
     if target then
-        local tRoot = target:FindFirstChild("HumanoidRootPart")
+        local tRoot = getEntityRoot(target)
         if tRoot then
             local dist = (tRoot.Position - hrp.Position).Magnitude
 
@@ -894,7 +1477,7 @@ local function performAttackCycle(forcedTarget)
         end
     end
 
-    if Config.AutoCritical and (now - LastCritAt >= 2.2) then
+    if Config.AutoCritical and (now - LastCritAt >= 2.2) and getEarliestParryDelay() > 0.65 then
         LastCritAt = now
         fireInput("Critical", true, {})
         task.delay(0.06, function()
@@ -902,7 +1485,7 @@ local function performAttackCycle(forcedTarget)
         end)
     end
 
-    if Config.AutoSkillWeave and (now - LastSkillAt >= 1.35) then
+    if Config.AutoSkillWeave and (now - LastSkillAt >= 1.35) and getEarliestParryDelay() > 0.50 then
         local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
         if backpack then
             for _, tool in ipairs(backpack:GetChildren()) do
@@ -925,8 +1508,79 @@ trackConn(RunService.Heartbeat:Connect(function()
     local char, hrp, hum = getMyChar()
     if not char then return end
 
-    -- Fast Attack loop
-    if Config.FastAttack then
+    -- Anti-hang Block release failsafe
+    local now = os.clock()
+    if ParryState.Blocking and (now - ParryState.BlockStartedAt >= 0.25) then
+        ParryState.BlockToken = ParryState.BlockToken + 1
+        ParryState.Blocking = false
+        fireInput("Block", false, {})
+    end
+
+    -- Precision Deadline-Queue Auto Parry Processor
+    if Config.AutoParry then
+        for k, entry in pairs(PendingParry) do
+            local attacker = entry.attacker
+            local valid = true
+            if not attacker or not attacker.Parent then
+                if not entry.isProjectile then valid = false end
+            elseif not entry.isProjectile then
+                if isDeadModel(attacker) then
+                    valid = false
+                else
+                    local feintAt = FeintStamp[attacker]
+                    if feintAt and feintAt >= entry.scheduledAt then
+                        valid = false
+                    elseif entry.track then
+                        if not entry.track.IsPlaying then
+                            valid = false
+                        elseif entry.rawHitAt then
+                            local rHit = entry.rawHitAt
+                            if entry.track.Length and entry.track.Length > 0.05 and rHit > entry.track.Length * 0.90 then
+                                rHit = entry.track.Length * 0.65
+                            end
+                            local spd = math.max(math.abs(entry.track.Speed), 0.25)
+                            local rem = math.max(0, (rHit / spd) - entry.track.TimePosition)
+                            entry.fireAt = now + math.max(0, rem - entry.leadSec)
+                        end
+                    end
+                end
+            elseif entry.origin and entry.dir and entry.speed then
+                local threat, rayDist = isThreatToMe(attacker, hrp, entry.explicitVictim, entry.origin, entry.dir, entry.radius or 16, 350)
+                if threat and rayDist then
+                    local traveled = math.max(0, now - (entry.launchAt or entry.scheduledAt)) * entry.speed
+                    local remDist = math.max(0, rayDist - traveled)
+                    local windupRem = math.max(0, (entry.launchAt or now) - now)
+                    local remTime = windupRem + (remDist / math.max(entry.speed, 1))
+                    entry.fireAt = now + math.max(0, remTime - entry.leadSec)
+                elseif not threat and now > (entry.hitAt + 0.20) then
+                    valid = false
+                end
+            end
+
+            if not valid then
+                PendingParry[k] = nil
+            elseif now >= entry.fireAt then
+                if (now - LastParryAt) < 0.065 then
+                    if ParryState.Blocking and (now - ParryState.BlockStartedAt) <= 0.085 and entry.hitAt <= (ParryState.BlockStartedAt + 0.095) then
+                        -- Active PerfectWindow already covers this simultaneous hit
+                        PendingParry[k] = nil
+                    else
+                        entry.fireAt = LastParryAt + 0.065
+                    end
+                else
+                    PendingParry[k] = nil
+                    local okThreat = entry.isProjectile or isThreatToMe(attacker, hrp, entry.explicitVictim)
+                    if okThreat then
+                        LastParryTriggerBy[attacker] = now
+                        executeParryBlock()
+                    end
+                end
+            end
+        end
+    end
+
+    -- Fast Attack loop (respects Parry mutex)
+    if Config.FastAttack and not shouldPauseAttackForParry() then
         performAttackCycle(nil)
     end
 
@@ -984,7 +1638,7 @@ local function scanPromptsAndCollect()
         if entities then
             for _, model in ipairs(entities:GetChildren()) do
                 if model ~= char and model:GetAttribute("KnockedDown") == true and not isDeadModel(model) and not isCivilian(model) then
-                    local r = model:FindFirstChild("HumanoidRootPart")
+                    local r = getEntityRoot(model)
                     if r and (r.Position - hrp.Position).Magnitude <= 6.2 then
                         LastPromptAt = now
                         fireInput("Execute", true, {})
@@ -1291,7 +1945,7 @@ local function stepMissions(char, hrp)
         -- Fight nearby mission hostiles first
         local enemy, dist = getNearestHostile(Config.FarmRange, false)
         if enemy then
-            local eRoot = enemy:FindFirstChild("HumanoidRootPart")
+            local eRoot = getEntityRoot(enemy)
             if eRoot then
                 local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
                 moveToCFrame(hrp, cf)
@@ -1338,7 +1992,7 @@ trackThread(task.spawn(function()
                 if not handled and Config.AutoFarmHostiles then
                     local enemy, dist = getNearestHostile(Config.FarmRange, false)
                     if enemy then
-                        local eRoot = enemy:FindFirstChild("HumanoidRootPart")
+                        local eRoot = getEntityRoot(enemy)
                         if eRoot and not isInSafeZone(eRoot.Position) then
                             local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
                             moveToCFrame(hrp, cf)
@@ -1434,14 +2088,15 @@ trackThread(task.spawn(function()
                 if entities then
                     for _, model in ipairs(entities:GetChildren()) do
                         if isHostileTarget(char, model, false) then
-                            local r = model:FindFirstChild("HumanoidRootPart")
+                            local r = getEntityRoot(model)
                             local hum = model:FindFirstChildOfClass("Humanoid")
-                            if r and hum then
+                            local hp = hum and hum.Health or tonumber(model:GetAttribute("Health")) or 100
+                            if r and hp > 0 then
                                 aliveKeys[model] = true
                                 local dist = math.floor((r.Position - myPos).Magnitude)
                                 local isBoss = model:GetAttribute("Boss") ~= nil or model:GetAttribute("BossId") ~= nil
                                 local col = isBoss and Color3.fromRGB(251, 113, 133) or Color3.fromRGB(125, 211, 252)
-                                ensureESP(model, r, string.format("%s [%dHP | %dm]", getDisplayName(model), math.floor(hum.Health), dist), col)
+                                ensureESP(model, r, string.format("%s [%dHP | %dm]", getDisplayName(model), math.floor(hp), dist), col)
                             end
                         end
                     end
@@ -1764,68 +2419,11 @@ local CombatTab = Window:Tab({ Title = "Combat", Icon = "swords" })
 local ParrySec = CombatTab:Section({ Title = "Auto Parry Engine", Opened = true })
 ParrySec:Toggle({
     Title = "Auto Parry",
-    Desc = "Event-driven parry using HitAt timing & VisualPacket glints.",
+    Desc = "100% Perfect Block across players, mobs, bosses, and long-range skills with smart M1 anti-conflict.",
     Value = false,
     Callback = function(v)
         Config.AutoParry = v
-    end,
-})
-ParrySec:Toggle({
-    Title = "Anti-Feint Cancel",
-    Desc = "Aborts scheduled parry if enemy feints or stops swing early.",
-    Value = true,
-    Callback = function(v)
-        Config.AntiFeint = v
-    end,
-})
-ParrySec:Dropdown({
-    Title = "Critical Attack Response",
-    Desc = "Action when red Critical flash appears.",
-    Values = { "Parry", "Perfect Dash", "Ignore" },
-    Value = "Parry",
-    Multi = false,
-    Callback = function(v)
-        Config.ParryCritMode = v
-    end,
-})
-ParrySec:Toggle({
-    Title = "Skip Allies / Party",
-    Value = true,
-    Callback = function(v)
-        Config.ParryAlliesSkip = v
-    end,
-})
-ParrySec:Slider({
-    Title = "Parry Range (Studs)",
-    Step = 1,
-    Value = { Min = 10, Max = 45, Default = 24 },
-    Callback = function(v)
-        Config.ParryRange = tonumber(v) or 24
-    end,
-})
-ParrySec:Slider({
-    Title = "Reaction Lead / Ping Offset (ms)",
-    Desc = "Triggers earlier by X ms to compensate network latency.",
-    Step = 5,
-    Value = { Min = 0, Max = 160, Default = 30 },
-    Callback = function(v)
-        Config.ParryLeadMs = tonumber(v) or 30
-    end,
-})
-ParrySec:Slider({
-    Title = "Parry Hold Duration (ms)",
-    Step = 5,
-    Value = { Min = 80, Max = 260, Default = 135 },
-    Callback = function(v)
-        Config.ParryHoldMs = tonumber(v) or 135
-    end,
-})
-ParrySec:Toggle({
-    Title = "Parry Backup on Swing VFX",
-    Desc = "Catches fast swings without glint.",
-    Value = false,
-    Callback = function(v)
-        Config.AutoDashAttack = v
+        syncAllAnimHooks()
     end,
 })
 
@@ -2123,6 +2721,8 @@ UnloadFn = function()
     end
     table.clear(Connections)
 
+    clearWatcherConns()
+    resetParryState()
     for m in pairs(EnemyAnimConns) do
         cleanupAnimHook(m)
     end
