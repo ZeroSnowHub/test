@@ -294,8 +294,11 @@ local Runtime = {
     BlockAnimIds = {},
     GuardActiveUntil = setmetatable({}, { __mode = "k" }),
     NoFog = { Active = false, Bound = false, SavedLighting = nil, SavedAtmos = nil, SavedDOF = nil },
+    Combat = { ChargeUntil = 0, LastChargePulse = 0, LastChargeSent = false, SkillCooldowns = setmetatable({}, { __mode = "k" }) },
+    Farm = { Options = { "All Hostiles", "All Curses", "Curse Users & NPCs", "Bosses" }, LastOptSig = "" },
+    Loot = { Items = {}, Options = { "All Materials & Drops" }, LastOptSig = "" },
     Raid = { Lobby = nil, EndedAt = nil, LastActionAt = 0, PatIdx = 1 },
-    Boss = { StatusText = "Scanning bosses...", LastStatusAt = 0, LastPromptAt = 0 },
+    Boss = { LastPromptAt = 0 },
     Contract = { State = "off", Target = nil, UserId = nil, Pos = nil, LastActionAt = 0 },
     Bounty = { LastActionAt = 0, ActiveTargetName = nil },
     Patrol = { Idx = 1, LastStepAt = 0 },
@@ -549,56 +552,33 @@ local UnloadFn = nil
 local Config = {
     AutoParry = false,
 
-    FastAttack = false,
-    FastAttackDelay = 0.06,
-    AutoCritical = false,
-    AutoGuardBreak = false,
-    AutoClash = false,
-    AutoSkillWeave = false,
-    AutoAim = true,
-    LongAttack = false,
-    LongAttackMode = "Behind",
-    LongAttackRange = 65,
-    MagnetDistance = 5.5,
-    AutoExecute = false,
-    AutoAbsorb = false,
-
     AutoQuest = false,
-    QuestMode = "Both",
-    AutoClockIn = true,
-    AutoAnswerCall = true,
-    AutoAdvanceDialogue = true,
     AutoJob = false,
-    JobMode = "Kagemura Contracts",
     AutoFarmHostiles = false,
-    FarmTargetFilter = "All Hostiles",
+    SelectedFarmMobs = { "All Hostiles" },
     FarmPatrol = true,
-    FarmRange = 260,
     FarmOffsetMode = "Behind",
     FarmDistance = 5.5,
+
     AutoCollectLoot = false,
-    AutoLootRange = 180,
-    AutoLootMove = true,
+    SelectedLootItems = { "All Materials & Drops" },
 
     AutoRaid = false,
     SelectedRaid = "Ton Room (ton)",
     RaidGrade = 1,
     AutoSkipRaidWait = true,
-    AutoLeaveRaid = true,
 
     AutoBoss = false,
-    SelectedBoss = "Nearest Alive",
+    SelectedBosses = { "Nearest Alive" },
 
     AutoStats = false,
-    AutoStatTarget = "Strength",
-    AutoStatAmount = 1,
+    SelectedStats = { "Strength" },
 
-    AutoChargeCE = false,
-    ChargeBelowPct = 40,
-    AutoCursedSense = false,
-    ESP_Hostiles = false,
+    ESP_NPC = false,
+    ESP_Curse = false,
+    ESP_Boss = false,
     ESP_Players = false,
-    ESP_LootAndMission = false,
+    ESP_Material = false,
     ESP_Shrines = false,
     NoFog = false,
 
@@ -608,7 +588,6 @@ local Config = {
     JumpPowerValue = 65,
     InfiniteAirJump = false,
     Noclip = false,
-    NoFallStun = false,
     AntiAFK = true,
     LowFXMode = false,
 
@@ -749,7 +728,84 @@ function Runtime.isBlocking(model)
     return false
 end
 
-local function isHostileTarget(myChar, model, allowPlayers, filterMode)
+local function getDisplayName(model)
+    if not model then return "Unknown" end
+    local plr = Players:GetPlayerFromCharacter(model)
+    if plr then return plr.DisplayName end
+    for _, attr in ipairs({ "Boss", "ChallengeBoss", "BossId", "CurseUserName", "KaisenName", "CurseName", "DisplayName" }) do
+        local v = model:GetAttribute(attr)
+        if type(v) == "string" and v ~= "" then
+            return v
+        end
+    end
+    return model.Name
+end
+
+function Runtime.normalizeSelection(val, fallback)
+    local out = {}
+    if type(val) == "string" then
+        if val ~= "" then table.insert(out, val) end
+    elseif type(val) == "table" then
+        for _, item in ipairs(val) do
+            if type(item) == "string" and item ~= "" then
+                table.insert(out, item)
+            elseif type(item) == "table" then
+                local lbl = item.Title or item.Name or item.Value
+                if type(lbl) == "string" and lbl ~= "" then
+                    table.insert(out, lbl)
+                end
+            end
+        end
+        if #out == 0 then
+            for k, v in pairs(val) do
+                if type(k) == "string" and v == true then
+                    table.insert(out, k)
+                elseif type(v) == "string" and v ~= "" then
+                    table.insert(out, v)
+                end
+            end
+        end
+    end
+    if #out == 0 and type(fallback) == "table" then
+        for _, f in ipairs(fallback) do table.insert(out, f) end
+    end
+    return out
+end
+
+local function isSelectionMatched(selectedList, defaultKey, model, isBoss, isCurse, isCurseUserOrNPC)
+    if type(selectedList) ~= "table" or #selectedList == 0 then
+        return true
+    end
+    local specificCount = 0
+    for _, sel in ipairs(selectedList) do
+        if sel ~= defaultKey and sel ~= "All Hostiles" then
+            specificCount = specificCount + 1
+        end
+    end
+    if specificCount == 0 then
+        return true
+    end
+    local dName = nil
+    for _, sel in ipairs(selectedList) do
+        if sel == "All Curses" and isCurse then
+            return true
+        elseif sel == "Curse Users & NPCs" and isCurseUserOrNPC then
+            return true
+        elseif sel == "Bosses" and isBoss then
+            return true
+        elseif sel ~= defaultKey and sel ~= "All Hostiles" then
+            if not dName then dName = string.lower(getDisplayName(model)) end
+            local mName = string.lower(model.Name)
+            local sLow = string.lower(tostring(sel))
+            if dName == sLow or mName == sLow or string.find(dName, sLow, 1, true) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function isHostileTarget(myChar, model, allowPlayers, selectionFilter)
     if not model or model == myChar or not model.Parent then return false end
     local hum = model:FindFirstChildOfClass("Humanoid")
     local root = getEntityRoot(model)
@@ -760,9 +816,6 @@ local function isHostileTarget(myChar, model, allowPlayers, filterMode)
 
     local plr = Players:GetPlayerFromCharacter(model)
     if plr then
-        if filterMode == "Bosses Only" or filterMode == "Curses Only" or filterMode == "Curse Users & NPCs" then
-            return false
-        end
         return allowPlayers == true
     end
 
@@ -782,35 +835,25 @@ local function isHostileTarget(myChar, model, allowPlayers, filterMode)
         or model:GetAttribute("HostileNPC") ~= nil
         or CollectionService:HasTag(model, "ContractStandIn")
 
-    if filterMode == "Bosses Only" then
-        return isBoss
-    elseif filterMode == "Curses Only" then
-        return isCurse
-    elseif filterMode == "Curse Users & NPCs" then
-        return isCurseUserOrNPC or (not isCurse and isBoss)
+    local hostile = isBoss or isCurse or isCurseUserOrNPC
+    if not hostile and Factions and type(Factions.Hostile) == "function" then
+        local ok, res = pcall(Factions.Hostile, myChar, model)
+        if ok and res then hostile = true end
     end
+    if not hostile then return false end
 
-    if isBoss or isCurse or isCurseUserOrNPC then
-        return true
-    end
-    if Factions and type(Factions.Hostile) == "function" then
-        local ok, hostile = pcall(Factions.Hostile, myChar, model)
-        if ok and hostile then return true end
-    end
-    return false
-end
-
-local function getDisplayName(model)
-    if not model then return "Unknown" end
-    local plr = Players:GetPlayerFromCharacter(model)
-    if plr then return plr.DisplayName end
-    for _, attr in ipairs({ "Boss", "CurseUserName", "KaisenName", "CurseName", "DisplayName" }) do
-        local v = model:GetAttribute(attr)
-        if type(v) == "string" and v ~= "" then
-            return v
+    if type(selectionFilter) == "table" then
+        return isSelectionMatched(selectionFilter, "All Hostiles", model, isBoss, isCurse, isCurseUserOrNPC)
+    elseif type(selectionFilter) == "string" then
+        if selectionFilter == "Bosses Only" or selectionFilter == "Bosses" then
+            return isBoss
+        elseif selectionFilter == "Curses Only" or selectionFilter == "All Curses" then
+            return isCurse
+        elseif selectionFilter == "Curse Users & NPCs" then
+            return isCurseUserOrNPC or (not isCurse and isBoss)
         end
     end
-    return model.Name
+    return true
 end
 
 local function isInSafeZone(pos)
@@ -1070,6 +1113,11 @@ local function executeParryBlock()
     ParryState.HoldM1Until = now + holdSec + 0.04
 
     local needFeint = needFeintForParry(beh, now)
+
+    if Runtime.Combat.LastChargeSent or LocalPlayer:GetAttribute("CursedCharging") == true then
+        Runtime.Combat.LastChargeSent = false
+        fireInput("Charge", false, {})
+    end
 
     local function pressAndReleaseBlock()
         if not Running or not Config.AutoParry or ParryState.BlockToken ~= tok then return end
@@ -1954,66 +2002,79 @@ trackThread(task.spawn(function()
     end
 end))
 
+local function getCombatStateCE(char)
+    local noCE = LocalPlayer:GetAttribute("Energy") == "none" or (char and char:GetAttribute("Energy") == "none")
+    if noCE then return false, 0, 100, false end
+    local ce = tonumber(LocalPlayer:GetAttribute("CursedEnergy")) or (char and tonumber(char:GetAttribute("CursedEnergy"))) or 0
+    local maxCe = tonumber(LocalPlayer:GetAttribute("MaxCursedEnergy")) or (char and tonumber(char:GetAttribute("MaxCursedEnergy"))) or 100
+    local charging = LocalPlayer:GetAttribute("CursedCharging") == true or (char and char:GetAttribute("CursedCharging") == true)
+    return true, ce, math.max(maxCe, 1), charging
+end
+
+local function releaseChargeIfActive()
+    if Runtime.Combat.LastChargeSent or LocalPlayer:GetAttribute("CursedCharging") == true then
+        Runtime.Combat.LastChargeSent = false
+        fireInput("Charge", false, {})
+    end
+end
+
 local function performAttackCycle(forcedTarget)
     local char, hrp, hum = getMyChar()
-    if not char then return end
-    if char:GetAttribute("KnockedDown") or char:GetAttribute("Carried") then return end
+    if not char or not hrp or not hum then return end
+    if char:GetAttribute("KnockedDown") or char:GetAttribute("Carried") then
+        releaseChargeIfActive()
+        return
+    end
 
     if shouldPauseAttackForParry() then
+        releaseChargeIfActive()
         return
     end
 
     local now = os.clock()
-    if now - LastAttackAt < Config.FastAttackDelay then
-        return
-    end
-    LastAttackAt = now
-
     local target = forcedTarget
     if not target or isDeadModel(target) then
-        local searchRange = (Config.LongAttack or Config.AutoFarmHostiles) and Config.LongAttackRange or 20
-        target = getNearestHostile(searchRange, false)
+        target = getNearestHostile(80, false)
+    end
+    if not target or isDeadModel(target) then
+        return
     end
 
-    if target then
-        local tRoot = getEntityRoot(target)
-        if tRoot then
-            local dist = (tRoot.Position - hrp.Position).Magnitude
+    local tRoot = getEntityRoot(target)
+    if not tRoot then return end
 
-            if Config.LongAttack and dist <= Config.LongAttackRange then
-                if isRangedWeapon() or Config.LongAttackMode == "Ranged Only" then
-                    fireInput("Aim", true, tRoot.Position)
-                elseif dist > Config.MagnetDistance + 1.5 then
-                    local mode = Config.LongAttackMode == "Above" and "Above" or "Behind"
-                    local cf = getCombatCFrame(tRoot, mode, Config.MagnetDistance)
-                    moveToCFrame(hrp, cf)
-                    dist = (tRoot.Position - hrp.Position).Magnitude
-                end
-            elseif Config.AutoAim and dist <= 28 then
-                fireInput("Aim", true, tRoot.Position)
-                local flatLook = Vector3.new(tRoot.Position.X, hrp.Position.Y, tRoot.Position.Z)
-                if (flatLook - hrp.Position).Magnitude > 0.2 then
-                    hrp.CFrame = CFrame.lookAt(hrp.Position, flatLook)
-                end
-            end
-
-            if Config.AutoExecute and target:GetAttribute("KnockedDown") == true and dist <= 7 then
-                fireInput("Execute", true, {})
-                task.delay(0.08, function()
-                    fireInput("Execute", false, {})
-                end)
+    local dist = (tRoot.Position - hrp.Position).Magnitude
+    if isRangedWeapon() then
+        fireInput("Aim", true, tRoot.Position)
+    else
+        local mode = Config.FarmOffsetMode == "Above" and "Above" or "Behind"
+        if dist > (Config.FarmDistance + 1.5) then
+            local cf = getCombatCFrame(tRoot, mode, Config.FarmDistance)
+            moveToCFrame(hrp, cf)
+            dist = (tRoot.Position - hrp.Position).Magnitude
+        else
+            local flatLook = Vector3.new(tRoot.Position.X, hrp.Position.Y, tRoot.Position.Z)
+            if (flatLook - hrp.Position).Magnitude > 0.2 then
+                hrp.CFrame = CFrame.lookAt(hrp.Position, flatLook)
             end
         end
+        fireInput("Aim", true, tRoot.Position)
     end
 
-    if target and Config.AutoGuardBreak and Runtime.isBlocking(target) and (now - LastCritAt >= 1.05) and getEarliestParryDelay() > 0.45 then
-        local tRoot = getEntityRoot(target)
-        if tRoot and (tRoot.Position - hrp.Position).Magnitude <= (isRangedWeapon() and 95 or 16) then
+    if target:GetAttribute("KnockedDown") == true and dist <= 8.5 then
+        releaseChargeIfActive()
+        fireInput("Execute", true, {})
+        task.delay(0.08, function()
+            fireInput("Execute", false, {})
+        end)
+        return
+    end
+
+    if Runtime.isBlocking(target) and (now - LastCritAt >= 1.05) and getEarliestParryDelay() > 0.45 then
+        if dist <= (isRangedWeapon() and 95 or 18) then
             LastCritAt = now
             Runtime.GuardActiveUntil[target] = nil
-            if isRangedWeapon() then
-                fireInput("Aim", true, tRoot.Position)
-            end
+            releaseChargeIfActive()
             fireInput("M1", false, {})
             fireInput("Critical", true, {})
             task.delay(0.06, function()
@@ -2023,30 +2084,76 @@ local function performAttackCycle(forcedTarget)
         end
     end
 
-    if Config.AutoCritical and (now - LastCritAt >= 2.2) and getEarliestParryDelay() > 0.65 then
-        LastCritAt = now
-        fireInput("Critical", true, {})
-        task.delay(0.06, function()
-            fireInput("Critical", false, {})
-        end)
-    end
+    local hasCE, ce, maxCe, isCharging = getCombatStateCE(char)
+    local needCE = hasCE and (ce < math.max(35, maxCe * 0.55))
 
-    if Config.AutoSkillWeave and (now - LastSkillAt >= 1.35) and getEarliestParryDelay() > 0.50 then
+    if (now - LastSkillAt >= 1.05) and getEarliestParryDelay() > 0.48 then
+        local readyTool = nil
         local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
-        if backpack then
-            for _, tool in ipairs(backpack:GetChildren()) do
-                if tool:IsA("Tool") and tool:GetAttribute("WeaponClass") ~= nil then
-                    LastSkillAt = now
-                    pcall(function()
-                        hum:EquipTool(tool)
-                    end)
-                    break
+        local scanPools = {}
+        if backpack then table.insert(scanPools, backpack) end
+        table.insert(scanPools, char)
+        for _, pool in ipairs(scanPools) do
+            for _, tool in ipairs(pool:GetChildren()) do
+                if tool:IsA("Tool") and (tool:GetAttribute("WeaponClass") ~= nil or tool:GetAttribute("HotbarSlot") ~= nil or tool:GetAttribute("Skill") ~= nil) then
+                    local lastUsed = Runtime.Combat.SkillCooldowns[tool] or 0
+                    local cost = tonumber(tool:GetAttribute("Cost")) or tonumber(tool:GetAttribute("CECost")) or 18
+                    if (now - lastUsed >= 2.6) and (not hasCE or ce >= cost or cost <= 0) then
+                        readyTool = tool
+                        break
+                    end
                 end
             end
+            if readyTool then break end
+        end
+        if readyTool then
+            LastSkillAt = now
+            Runtime.Combat.SkillCooldowns[readyTool] = now
+            releaseChargeIfActive()
+            fireInput("Aim", true, tRoot.Position)
+            fireInput("Ability", true, readyTool)
+            task.delay(0.08, function()
+                if Running then
+                    fireInput("Ability", false, readyTool)
+                end
+            end)
+            if hasCE and ce < maxCe * 0.85 then
+                task.delay(0.14, function()
+                    if Running and not shouldPauseAttackForParry() then
+                        Runtime.Combat.LastChargeSent = true
+                        fireInput("Charge", true, {})
+                    end
+                end)
+            end
+            return
         end
     end
 
+    local swingCadence = needCE and 0.38 or 0.08
+    if now - LastAttackAt < swingCadence then
+        if hasCE and (ce < maxCe * 0.85) and not isCharging and not Runtime.Combat.LastChargeSent and (now - LastAttackAt >= 0.04) and not shouldPauseAttackForParry() then
+            Runtime.Combat.LastChargeSent = true
+            fireInput("Charge", true, {})
+        end
+        return
+    end
+
+    LastAttackAt = now
+    if isCharging or Runtime.Combat.LastChargeSent then
+        releaseChargeIfActive()
+    end
     fireInput("M1", true, getM1Payload())
+    if hasCE and (ce < maxCe * 0.85) then
+        task.delay(0.04, function()
+            if Running and (Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest) and not shouldPauseAttackForParry() then
+                local okCE, curCE, curMax = getCombatStateCE(LocalPlayer.Character)
+                if okCE and curCE < curMax * 0.88 then
+                    Runtime.Combat.LastChargeSent = true
+                    fireInput("Charge", true, {})
+                end
+            end
+        end)
+    end
 end
 
 function ParryState.processEntry(k, entry, now, hrp)
@@ -2255,10 +2362,6 @@ trackConn(RunService.Heartbeat:Connect(function(dt)
 
     ParryState.step(dt)
 
-    if Config.FastAttack and not shouldPauseAttackForParry() then
-        performAttackCycle(nil)
-    end
-
     if Config.WalkSpeedEnabled and hum.WalkSpeed ~= Config.WalkSpeedValue then
         hum.WalkSpeed = Config.WalkSpeedValue
     end
@@ -2267,10 +2370,6 @@ trackConn(RunService.Heartbeat:Connect(function(dt)
         if hum.JumpPower ~= Config.JumpPowerValue then
             hum.JumpPower = Config.JumpPowerValue
         end
-    end
-    if Config.NoFallStun and hrp.AssemblyLinearVelocity.Y < -35 then
-        local v = hrp.AssemblyLinearVelocity
-        hrp.AssemblyLinearVelocity = Vector3.new(v.X, -32, v.Z)
     end
 end))
 
@@ -2293,13 +2392,17 @@ trackConn(UserInputService.JumpRequest:Connect(function()
     end
 end))
 
+function Runtime.isClashActive()
+    return Config.AutoParry or Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest
+end
+
 if Runtime.Remotes.VeilChant and Runtime.Remotes.VeilChant:IsA("RemoteEvent") then
     trackConn(Runtime.Remotes.VeilChant.OnClientEvent:Connect(function(token, keys, window)
-        if not Running or not Config.AutoClash or keys == nil or token == nil then return end
+        if not Running or not Runtime.isClashActive() or keys == nil or token == nil then return end
         local w = tonumber(window) or 1.2
         local waitSec = math.clamp(math.max(0.16, w * 0.25), 0.15, math.max(0.17, w - 0.12))
         task.delay(waitSec, function()
-            if Running and Config.AutoClash and Runtime.Remotes.VeilChant then
+            if Running and Runtime.isClashActive() and Runtime.Remotes.VeilChant then
                 pcall(function()
                     Runtime.Remotes.VeilChant:FireServer(token, true)
                 end)
@@ -2310,12 +2413,12 @@ end
 
 if Runtime.Remotes.ClashChant and Runtime.Remotes.ClashChant:IsA("RemoteEvent") then
     trackConn(Runtime.Remotes.ClashChant.OnClientEvent:Connect(function(token, keys, window)
-        if not Running or not Config.AutoClash or keys == nil or token == nil then return end
+        if not Running or not Runtime.isClashActive() or keys == nil or token == nil then return end
         local w = tonumber(window) or 1.2
         local code = type(keys) == "table" and table.concat(keys) or tostring(keys)
         local waitSec = math.clamp(math.max(0.16, w * 0.25), 0.15, math.max(0.17, w - 0.12))
         task.delay(waitSec, function()
-            if Running and Config.AutoClash and Runtime.Remotes.ClashChant then
+            if Running and Runtime.isClashActive() and Runtime.Remotes.ClashChant then
                 pcall(function()
                     Runtime.Remotes.ClashChant:FireServer(token, true, code)
                 end)
@@ -2410,12 +2513,15 @@ end
 function Runtime.stepAutoStats()
     if not Config.AutoStats or not Runtime.Remotes.InvestStat then return end
     local now = os.clock()
-    if now - Runtime.Stats.LastSpendAt < 0.45 then return end
+    if now - Runtime.Stats.LastSpendAt < 0.18 then return end
     local pts = tonumber(LocalPlayer:GetAttribute("InvestmentPoints")) or 0
     if pts <= 0 then return end
 
-    local cap = tonumber(LocalPlayer:GetAttribute("StatCap")) or (Runtime.Modules.Config and Runtime.Modules.Config.CapPerGrade) or 50
-    local allStats = { "Strength", "Defense", "Agility", "Intelligence", "Output", "Barrier", "Reserves" }
+    local baseCap = tonumber(LocalPlayer:GetAttribute("StatCap")) or (Runtime.Modules.Config and Runtime.Modules.Config.CapPerGrade) or 50
+    local selected = Config.SelectedStats
+    if type(selected) ~= "table" or #selected == 0 then
+        selected = { "Strength" }
+    end
     local char = LocalPlayer.Character
 
     local function readStatVal(name)
@@ -2427,69 +2533,66 @@ function Runtime.stepAutoStats()
     end
 
     local chosen = nil
-    if Config.AutoStatTarget == "Balanced" then
-        local lowest = math.huge
-        for _, sName in ipairs(allStats) do
-            local val = readStatVal(sName)
-            if val < cap and val < lowest then
-                lowest = val
-                chosen = sName
-            end
-        end
-    else
-        local val = readStatVal(Config.AutoStatTarget)
-        if val < cap then
-            chosen = Config.AutoStatTarget
+    local lowest = math.huge
+    for _, sName in ipairs(selected) do
+        local sCap = tonumber(LocalPlayer:GetAttribute(tostring(sName) .. "Cap")) or baseCap
+        local val = readStatVal(sName)
+        if val < sCap and val < lowest then
+            lowest = val
+            chosen = sName
         end
     end
 
     if chosen then
         Runtime.Stats.LastSpendAt = now
-        local amt = math.min(pts, tonumber(Config.AutoStatAmount) or 1)
-        if amt ~= 10 and amt ~= 1 then amt = 1 end
         task.spawn(function()
             pcall(function()
-                Runtime.Remotes.InvestStat:InvokeServer(chosen, amt)
+                Runtime.Remotes.InvestStat:InvokeServer(chosen, 1)
             end)
         end)
     end
 end
 
-function Runtime.collectLoot(char, hrp)
-    local now = os.clock()
-    local maxRange = tonumber(Config.AutoLootRange) or 180
+function Runtime.normalizeLootName(raw)
+    local s = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if s == "" then return "Dropped Item" end
+    local low = string.lower(s)
+    if string.find(low, "mushroom", 1, true) then return "Wild mushroom"
+    elseif string.find(low, "herb", 1, true) or string.find(low, "weed", 1, true) then return "Herbs"
+    elseif string.find(low, "ore", 1, true) or string.find(low, "mine", 1, true) then return "Iron ore"
+    elseif string.find(low, "boulder", 1, true) or string.find(low, "stone", 1, true) or string.find(low, "rock", 1, true) then return "Stone"
+    elseif string.find(low, "bamboo", 1, true) then return "Bamboo"
+    elseif string.find(low, "tree", 1, true) or string.find(low, "wood", 1, true) or string.find(low, "log", 1, true) then return "Wood"
+    elseif string.find(low, "ice", 1, true) or string.find(low, "crystal", 1, true) then return "Ice shard"
+    elseif string.find(low, "lootbag", 1, true) or string.find(low, "loot bag", 1, true) then return "LootBag"
+    elseif string.find(low, "raidchest", 1, true) or string.find(low, "cache", 1, true) then return "Raid Cache"
+    end
+    return s
+end
+
+function Runtime.scanPlaceLootables()
     local missionOwner = LocalPlayer:GetAttribute("MissionWith")
     if type(missionOwner) ~= "number" then
         missionOwner = LocalPlayer.UserId
     end
 
-    local function tryGrab(obj, pr, root)
-        if not root then return false end
-        local d = (root.Position - hrp.Position).Magnitude
-        if d > maxRange then return false end
-        LastPromptAt = now
-        if pr and pr.Enabled then
-            if d > (pr.MaxActivationDistance - 1) then
-                if Config.AutoLootMove then
-                    moveToCFrame(hrp, CFrame.new(root.Position + Vector3.new(0, 2.2, 0)))
-                else
-                    return false
-                end
-            end
-            if (root.Position - hrp.Position).Magnitude <= (pr.MaxActivationDistance + 3) then
-                safeFirePrompt(pr)
-                return true
-            end
-            return true
-        elseif type(firetouchinterest) == "function" then
-            local touch = root:FindFirstChildOfClass("TouchTransmitter") or (obj and obj:FindFirstChildWhichIsA("TouchTransmitter", true))
-            if touch and touch.Parent then
-                pcall(firetouchinterest, hrp, touch.Parent, 0)
-                pcall(firetouchinterest, hrp, touch.Parent, 1)
-                return true
-            end
-        end
-        return false
+    local found = {}
+    local seenObj = {}
+    local seenNames = {}
+
+    local function pushEntry(label, obj, pr, root, pos)
+        if not root or (obj and seenObj[obj]) then return end
+        if obj then seenObj[obj] = true end
+        if pr then seenObj[pr] = true end
+        local clean = Runtime.normalizeLootName(label)
+        seenNames[clean] = true
+        table.insert(found, {
+            Label = clean,
+            Object = obj,
+            Prompt = pr,
+            Root = root,
+            Pos = pos or root.Position,
+        })
     end
 
     for _, bag in ipairs(CollectionService:GetTagged("LootBag")) do
@@ -2497,31 +2600,192 @@ function Runtime.collectLoot(char, hrp)
         if (owner == nil or owner == missionOwner or owner == LocalPlayer.UserId) and not bag:GetAttribute("Looted") then
             local pr = bag:FindFirstChildWhichIsA("ProximityPrompt", true)
             local root = getEntityRoot(bag)
-            if tryGrab(bag, pr, root) then return true end
+            if root then
+                pushEntry("LootBag", bag, pr, root)
+            end
         end
     end
 
-    for _, tagName in ipairs({ "Dropped", "RaidChest", "HealthPack" }) do
-        for _, drop in ipairs(CollectionService:GetTagged(tagName)) do
-            local pr = drop:FindFirstChildWhichIsA("ProximityPrompt", true)
-            local root = getEntityRoot(drop)
-            if tryGrab(drop, pr, root) then return true end
+    for _, drop in ipairs(CollectionService:GetTagged("Dropped")) do
+        local pr = drop:FindFirstChildWhichIsA("ProximityPrompt", true)
+        local root = getEntityRoot(drop)
+        if root then
+            local nm = drop:GetAttribute("Belongings") or drop:GetAttribute("ItemName") or drop:GetAttribute("SenseName") or drop:GetAttribute("Name") or drop.Name
+            if nm == "" or nm == "Model" or nm == "Part" then nm = (pr and pr.ObjectText ~= "" and pr.ObjectText) or (pr and pr.ActionText ~= "" and pr.ActionText) or "Dropped Item" end
+            pushEntry(nm, drop, pr, root)
         end
     end
 
-    for _, folderName in ipairs({ "Drops", "Loot", "RaidArena" }) do
-        local f = Workspace:FindFirstChild(folderName)
-        if f then
-            for _, item in ipairs(f:GetChildren()) do
-                local pr = item:FindFirstChildWhichIsA("ProximityPrompt", true)
-                local root = getEntityRoot(item)
-                if pr and root and tryGrab(item, pr, root) then
-                    return true
+    for _, obj in ipairs(CollectionService:GetTagged("CursedObject")) do
+        if obj:IsDescendantOf(Workspace) then
+            local pr = obj:FindFirstChildWhichIsA("ProximityPrompt", true)
+            local root = getEntityRoot(obj)
+            if root then
+                local nm = obj:GetAttribute("SenseName") or obj:GetAttribute("ItemName") or obj.Name
+                pushEntry(nm, obj, pr, root)
+            end
+        end
+    end
+
+    for _, orb in ipairs(CollectionService:GetTagged("CursedOrb")) do
+        local owner = orb:GetAttribute("OrbFor")
+        if orb:IsDescendantOf(Workspace) and (owner == nil or owner == LocalPlayer.UserId) then
+            local pr = orb:FindFirstChildWhichIsA("ProximityPrompt", true)
+            local root = orb:IsA("BasePart") and orb or getEntityRoot(orb)
+            if root then
+                pushEntry("Cursed Orb", orb, pr, root)
+            end
+        end
+    end
+
+    for _, rc in ipairs(CollectionService:GetTagged("RaidChest")) do
+        local pr = rc:FindFirstChildWhichIsA("ProximityPrompt", true)
+        local root = getEntityRoot(rc)
+        if root and pr and pr.Enabled then
+            pushEntry("Raid Cache", rc, pr, root)
+        end
+    end
+
+    for _, pr in ipairs(Workspace:GetDescendants()) do
+        if pr:IsA("ProximityPrompt") and pr.Enabled and not seenObj[pr] then
+            local pName = pr.Name
+            local pParentName = pr.Parent and pr.Parent.Name or ""
+            local actLow = string.lower(pr.ActionText or "")
+            local isGatherOrLoot = (pName == "Gather" or pParentName == "GatherPoint" or pr:GetAttribute("LootPrompt") == true or pr:GetAttribute("TreePrompt") == true or pr:GetAttribute("MinePrompt") == true)
+            local isPickupVerb = string.find(actLow, "pick", 1, true) ~= nil
+                or string.find(actLow, "mine", 1, true) ~= nil
+                or string.find(actLow, "gather", 1, true) ~= nil
+                or string.find(actLow, "cut", 1, true) ~= nil
+                or string.find(actLow, "break", 1, true) ~= nil
+                or string.find(actLow, "collect", 1, true) ~= nil
+                or string.find(actLow, "harvest", 1, true) ~= nil
+            local isExcluded = string.find(pName, "Kaisen", 1, true) ~= nil
+                or string.find(actLow, "talk", 1, true) ~= nil
+                or string.find(actLow, "kneel", 1, true) ~= nil
+                or string.find(actLow, "sit", 1, true) ~= nil
+                or string.find(actLow, "soak", 1, true) ~= nil
+                or string.find(actLow, "shop", 1, true) ~= nil
+                or string.find(actLow, "bank", 1, true) ~= nil
+            if (isGatherOrLoot or isPickupVerb) and not isExcluded then
+                local anchor = pr.Parent
+                local root = nil
+                local pos = nil
+                if anchor and anchor:IsA("Attachment") then
+                    pos = anchor.WorldPosition
+                    root = anchor:FindFirstAncestorWhichIsA("BasePart") or anchor.Parent
+                elseif anchor and anchor:IsA("BasePart") then
+                    root = anchor
+                    pos = anchor.Position
+                else
+                    root = getEntityRoot(anchor)
+                    pos = root and root.Position
+                end
+                if root and pos then
+                    local modelAncestor = pr:FindFirstAncestorWhichIsA("Model")
+                    local lbl = (pr.ObjectText ~= "" and pr.ObjectText)
+                        or (pr.ActionText ~= "" and pr.ActionText)
+                        or (modelAncestor and modelAncestor.Name ~= "Map" and modelAncestor.Name)
+                        or pParentName
+                    pushEntry(lbl, modelAncestor or root, pr, root, pos)
                 end
             end
         end
     end
-    return false
+
+    for _, folderName in ipairs({ "Dropped", "CursedOrbs", "Drops", "Loot" }) do
+        local f = Workspace:FindFirstChild(folderName)
+        if f then
+            for _, item in ipairs(f:GetChildren()) do
+                if not seenObj[item] then
+                    local pr = item:FindFirstChildWhichIsA("ProximityPrompt", true)
+                    local root = getEntityRoot(item)
+                    if root then
+                        local lbl = item:GetAttribute("Belongings") or item:GetAttribute("ItemName") or item:GetAttribute("SenseName") or item.Name
+                        pushEntry(lbl, item, pr, root)
+                    end
+                end
+            end
+        end
+    end
+
+    local namesList = {}
+    for k in pairs(seenNames) do
+        table.insert(namesList, k)
+    end
+    table.sort(namesList)
+
+    local opts = { "All Materials & Drops" }
+    for _, k in ipairs(namesList) do
+        table.insert(opts, k)
+    end
+    Runtime.Loot.Items = found
+    Runtime.Loot.Options = opts
+    return found, opts
+end
+
+function Runtime.collectLoot(char, hrp)
+    local now = os.clock()
+    local found = Runtime.scanPlaceLootables()
+    local selected = Config.SelectedLootItems
+    local allowAll = true
+    local allowSet = {}
+    if type(selected) == "table" and #selected > 0 then
+        local specificCount = 0
+        for _, sel in ipairs(selected) do
+            if sel ~= "All Materials & Drops" then
+                specificCount = specificCount + 1
+                allowSet[string.lower(tostring(sel))] = true
+            end
+        end
+        if specificCount > 0 then
+            allowAll = false
+        end
+    end
+
+    local best, bestDist = nil, math.huge
+    for _, entry in ipairs(found) do
+        if allowAll or allowSet[string.lower(entry.Label)] then
+            local d = (entry.Pos - hrp.Position).Magnitude
+            if d < bestDist then
+                bestDist = d
+                best = entry
+            end
+        end
+    end
+    if not best then return false end
+
+    LastPromptAt = now
+    local pr = best.Prompt
+    if pr and pr.Enabled then
+        if bestDist > math.max(4, pr.MaxActivationDistance - 2) then
+            moveToCFrame(hrp, CFrame.new(best.Pos + Vector3.new(0, 2.5, 0)))
+        end
+        if (best.Pos - hrp.Position).Magnitude <= (pr.MaxActivationDistance + 5) then
+            safeFirePrompt(pr)
+        end
+        return true
+    else
+        moveToCFrame(hrp, CFrame.new(best.Pos + Vector3.new(0, 2.5, 0)))
+        if type(firetouchinterest) == "function" and best.Root then
+            local touch = best.Root:FindFirstChildOfClass("TouchTransmitter") or (best.Object and best.Object:FindFirstChildWhichIsA("TouchTransmitter", true))
+            if touch and touch.Parent then
+                pcall(firetouchinterest, hrp, touch.Parent, 0)
+                pcall(firetouchinterest, hrp, touch.Parent, 1)
+                return true
+            end
+        end
+        if type(fireclickdetector) == "function" and best.Object then
+            local cd = best.Object:FindFirstChildWhichIsA("ClickDetector", true)
+            if cd then
+                pcall(fireclickdetector, cd)
+                return true
+            end
+        end
+        if Runtime.Remotes.PickupEvent and best.Object then
+            pcall(function() Runtime.Remotes.PickupEvent:FireServer(best.Object) end)
+        end
+        return true
+    end
 end
 
 local function scanPromptsAndCollect()
@@ -2530,19 +2794,16 @@ local function scanPromptsAndCollect()
     local now = os.clock()
     if now - LastPromptAt < 0.25 then return end
 
-    local missionOwner = LocalPlayer:GetAttribute("MissionWith")
-    if type(missionOwner) ~= "number" then
-        missionOwner = LocalPlayer.UserId
-    end
-
-    if Config.AutoExecute then
+    local inAutoCombat = Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest
+    if inAutoCombat then
         local entities = getEntitiesFolder()
         if entities then
             for _, model in ipairs(entities:GetChildren()) do
                 if model ~= char and model:GetAttribute("KnockedDown") == true and not isDeadModel(model) and not isCivilian(model) then
                     local r = getEntityRoot(model)
-                    if r and (r.Position - hrp.Position).Magnitude <= 6.2 then
+                    if r and (r.Position - hrp.Position).Magnitude <= 8 then
                         LastPromptAt = now
+                        releaseChargeIfActive()
                         fireInput("Execute", true, {})
                         task.delay(0.08, function()
                             fireInput("Execute", false, {})
@@ -2550,14 +2811,6 @@ local function scanPromptsAndCollect()
                         break
                     end
                 end
-            end
-        end
-    end
-
-    if Config.AutoAbsorb then
-        local entities = getEntitiesFolder()
-        if entities then
-            for _, model in ipairs(entities:GetChildren()) do
                 if model:GetAttribute("Curse") == true then
                     local pr = model:FindFirstChild("CurseFeastAbsorb", true)
                     if pr and pr:IsA("ProximityPrompt") and pr.Enabled then
@@ -2576,47 +2829,78 @@ local function scanPromptsAndCollect()
     end
 
     if Config.AutoCollectLoot then
-        if Runtime.collectLoot(char, hrp) then
-            return
-        end
+        Runtime.collectLoot(char, hrp)
     end
 end
 
 trackThread(task.spawn(function()
+    local lastMobScanAt = 0
+    local lastLootScanAt = 0
     while Running do
+        local now = os.clock()
         local char = LocalPlayer.Character
         if char and char.Parent then
-            local now = os.clock()
-
-            if Config.AutoChargeCE and (now - LastChargeAt >= 0.4) then
-                local ce = tonumber(char:GetAttribute("CursedEnergy"))
-                local maxCe = tonumber(char:GetAttribute("MaxCursedEnergy"))
-                if ce and maxCe and maxCe > 0 then
-                    local pct = (ce / maxCe) * 100
-                    if pct <= Config.ChargeBelowPct and not char:GetAttribute("CursedCharging") then
-                        LastChargeAt = now
-                        fireInput("Charge", true, {})
-                    elseif pct >= 95 and char:GetAttribute("CursedCharging") then
-                        LastChargeAt = now
-                        fireInput("Charge", false, {})
-                    end
-                end
-            end
-
-            if Config.AutoCursedSense and (now - LastSenseAt >= 8) then
-                LastSenseAt = now
-                fireInput("CursedSense", true, "Sensing")
-            end
-
             if Config.AutoStats then
                 pcall(Runtime.stepAutoStats)
             end
-
-            if Config.AutoExecute or Config.AutoAbsorb or Config.AutoCollectLoot then
+            if Config.AutoCollectLoot or Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest then
                 pcall(scanPromptsAndCollect)
             end
         end
-        task.wait(0.25)
+
+        if now - lastLootScanAt >= 2.0 then
+            lastLootScanAt = now
+            pcall(function()
+                local _, opts = Runtime.scanPlaceLootables()
+                local sig = table.concat(opts, "|")
+                if sig ~= Runtime.Loot.LastOptSig then
+                    Runtime.Loot.LastOptSig = sig
+                    local dd = Runtime.UI.LootDropdown
+                    if dd then
+                        if dd.Refresh then pcall(function() dd:Refresh(opts) end)
+                        elseif dd.SetValues then pcall(function() dd:SetValues(opts) end) end
+                        task.defer(function() Runtime.patchRegisteredDropdown(dd) end)
+                    end
+                end
+            end)
+        end
+
+        if now - lastMobScanAt >= 2.5 then
+            lastMobScanAt = now
+            pcall(function()
+                local seen = {}
+                local dynamicNames = {}
+                local entities = getEntitiesFolder()
+                if entities then
+                    for _, m in ipairs(entities:GetChildren()) do
+                        if isHostileTarget(char, m, false, nil) then
+                            local nm = getDisplayName(m)
+                            if nm ~= "" and not seen[nm] then
+                                seen[nm] = true
+                                table.insert(dynamicNames, nm)
+                            end
+                        end
+                    end
+                end
+                table.sort(dynamicNames)
+                local opts = { "All Hostiles", "All Curses", "Curse Users & NPCs", "Bosses" }
+                for _, nm in ipairs(dynamicNames) do
+                    table.insert(opts, nm)
+                end
+                local sig = table.concat(opts, "|")
+                if sig ~= Runtime.Farm.LastOptSig then
+                    Runtime.Farm.LastOptSig = sig
+                    Runtime.Farm.Options = opts
+                    local dd = Runtime.UI.FarmMobDropdown
+                    if dd then
+                        if dd.Refresh then pcall(function() dd:Refresh(opts) end)
+                        elseif dd.SetValues then pcall(function() dd:SetValues(opts) end) end
+                        task.defer(function() Runtime.patchRegisteredDropdown(dd) end)
+                    end
+                end
+            end)
+        end
+        task.wait(0.18)
     end
 end))
 
@@ -2685,7 +2969,7 @@ local function stepStoryQuest(char, hrp)
         end
     end
 
-    if Config.AutoAdvanceDialogue and LocalPlayer:GetAttribute("InDialogue") == true then
+    if LocalPlayer:GetAttribute("InDialogue") == true then
         for _, guiName in ipairs({ "Story", "Dialogue", "Talk", "Choices" }) do
             local g = PlayerGui:FindFirstChild(guiName)
             if g then
@@ -2791,7 +3075,7 @@ local function stepMissions(char, hrp)
     local phoneState = LocalPlayer:GetAttribute("PhoneState")
     local missionCall = LocalPlayer:GetAttribute("MissionCall")
 
-    if Config.AutoAnswerCall and missionCall == "ringing" and (now - LastCallAnswerAt >= 1.0) then
+    if missionCall == "ringing" and (now - LastCallAnswerAt >= 1.0) then
         LastCallAnswerAt = now
         local callAction = LocalPlayer:FindFirstChild("PlayerScripts")
             and LocalPlayer.PlayerScripts:FindFirstChild("Missions")
@@ -2815,7 +3099,7 @@ local function stepMissions(char, hrp)
         return true
     end
 
-    if Config.AutoClockIn and (phoneState == nil or phoneState == "off") and missionCall == nil then
+    if (phoneState == nil or phoneState == "off") and missionCall == nil then
         if PhoneRemote and (now - LastClockInAt >= 2.8) then
             LastClockInAt = now
             pcall(function() PhoneRemote:FireServer("In") end)
@@ -2832,7 +3116,7 @@ local function stepMissions(char, hrp)
 
     if phoneState == "job" or markersActive then
         local obj, pos = findMissionObjective()
-        local enemy, dist = getNearestHostile(Config.FarmRange, false, "All Hostiles")
+        local enemy, dist = getNearestHostile(math.huge, false, nil)
         if obj and obj.Enabled and pos and (pos - hrp.Position).Magnitude <= 14 and (not enemy or dist > 20) then
             safeFirePrompt(obj)
             return true
@@ -2982,40 +3266,51 @@ end
 
 function Runtime.stepBoss(char, hrp)
     local statuses = Runtime.getBossStatuses()
-    local chosen = nil
-    if Config.SelectedBoss == "Nearest Alive" then
-        local bestDist = math.huge
-        for _, st in ipairs(statuses) do
-            if st.model then
-                local r = getEntityRoot(st.model)
-                if r then
-                    local d = (r.Position - hrp.Position).Magnitude
-                    if d < bestDist then
-                        bestDist = d
-                        chosen = st
-                    end
-                end
-            end
-        end
-        if not chosen then
-            for _, st in ipairs(statuses) do
-                if st.state == "READY" and st.def.Door then
-                    local d = (st.def.Door - hrp.Position).Magnitude
-                    if d < bestDist then
-                        bestDist = d
-                        chosen = st
-                    end
-                end
-            end
-        end
-    else
-        for _, st in ipairs(statuses) do
-            if st.def.Name == Config.SelectedBoss then
-                chosen = st
-                break
+    local selected = Config.SelectedBosses
+    local allowNearest = true
+    local allowSet = {}
+    if type(selected) == "table" and #selected > 0 then
+        for _, s in ipairs(selected) do
+            if s ~= "Nearest Alive" then
+                allowSet[string.lower(tostring(s))] = true
+                allowNearest = false
             end
         end
     end
+
+    local chosen = nil
+    local bestDist = math.huge
+    for _, st in ipairs(statuses) do
+        local nameMatch = allowNearest or allowSet[string.lower(st.def.Name)] == true
+        if nameMatch and st.model and not isDeadModel(st.model) then
+            local r = getEntityRoot(st.model)
+            if r then
+                local d = (r.Position - hrp.Position).Magnitude
+                if d < bestDist then
+                    bestDist = d
+                    chosen = st
+                end
+            end
+        end
+    end
+
+    if not chosen then
+        bestDist = math.huge
+        for _, st in ipairs(statuses) do
+            local nameMatch = allowNearest or allowSet[string.lower(st.def.Name)] == true
+            if nameMatch and st.state == "READY" then
+                local doorPos = st.def.Door or (st.gate and getEntityRoot(st.gate) and getEntityRoot(st.gate).Position)
+                if doorPos then
+                    local d = (doorPos - hrp.Position).Magnitude
+                    if d < bestDist then
+                        bestDist = d
+                        chosen = st
+                    end
+                end
+            end
+        end
+    end
+
     if not chosen then return false end
 
     if chosen.model and not isDeadModel(chosen.model) then
@@ -3036,10 +3331,10 @@ function Runtime.stepBoss(char, hrp)
         end
         if targetPos then
             local d = (targetPos - hrp.Position).Magnitude
-            if d > 10 then
+            if d > 8 then
                 moveToCFrame(hrp, CFrame.new(targetPos + Vector3.new(0, 3, 0)))
             end
-            if chosen.gate and (os.clock() - Runtime.Boss.LastPromptAt >= 0.8) then
+            if chosen.gate and (os.clock() - Runtime.Boss.LastPromptAt >= 0.7) then
                 local pr = chosen.gate:FindFirstChildWhichIsA("ProximityPrompt", true)
                 if pr and pr.Enabled then
                     Runtime.Boss.LastPromptAt = os.clock()
@@ -3069,6 +3364,20 @@ if Runtime.Remotes.Raids and Runtime.Remotes.Raids:IsA("RemoteEvent") then
     end))
 end
 
+function Runtime.forceLeaveRaid()
+    Config.AutoRaid = false
+    if Runtime.UI.AutoRaidToggle and Runtime.UI.AutoRaidToggle.Set then
+        pcall(function() Runtime.UI.AutoRaidToggle:Set(false) end)
+    end
+    Runtime.Raid.EndedAt = nil
+    Runtime.Raid.LastActionAt = os.clock()
+    if Runtime.Remotes.Raids then
+        pcall(function()
+            Runtime.Remotes.Raids:FireServer("Leave")
+        end)
+    end
+end
+
 function Runtime.stepRaid(char, hrp)
     local inRaid = LocalPlayer:GetAttribute("InRaid") ~= nil
         or ReplicatedStorage:FindFirstChild("RaidLive") ~= nil
@@ -3080,7 +3389,7 @@ function Runtime.stepRaid(char, hrp)
             if Runtime.collectLoot(char, hrp) then return true end
         end
 
-        local enemy = getNearestHostile(600, false, "All Hostiles")
+        local enemy = getNearestHostile(math.huge, false, nil)
         if enemy then
             Runtime.Raid.EndedAt = nil
             local eRoot = getEntityRoot(enemy)
@@ -3090,15 +3399,6 @@ function Runtime.stepRaid(char, hrp)
                 performAttackCycle(enemy)
                 return true
             end
-        end
-
-        if Runtime.Raid.EndedAt and Config.AutoLeaveRaid and (now - Runtime.Raid.EndedAt >= 2.2) then
-            if Runtime.Remotes.Raids and (now - Runtime.Raid.LastActionAt >= 2.0) then
-                Runtime.Raid.LastActionAt = now
-                Runtime.Raid.EndedAt = nil
-                pcall(function() Runtime.Remotes.Raids:FireServer("Leave") end)
-            end
-            return true
         end
 
         if Runtime.Remotes.Raids and (now - Runtime.Raid.LastActionAt >= 1.5) then
@@ -3184,90 +3484,81 @@ end
 
 function Runtime.stepJob(char, hrp)
     local now = os.clock()
-    local mode = Config.JobMode
 
-    if mode == "Kagemura Contracts" or mode == "All Jobs" then
-        local cTarget = Runtime.findContractTarget()
-        if cTarget then
-            local tRoot = getEntityRoot(cTarget)
-            if tRoot then
-                moveToCFrame(hrp, getCombatCFrame(tRoot, Config.FarmOffsetMode, Config.FarmDistance))
-                local d = (tRoot.Position - hrp.Position).Magnitude
-                if cTarget:GetAttribute("KnockedDown") == true and d <= 9 then
-                    fireInput("Execute", true, {})
-                    task.delay(0.08, function() fireInput("Execute", false, {}) end)
-                else
-                    performAttackCycle(cTarget)
-                end
-                return true
+    local cTarget = Runtime.findContractTarget()
+    if cTarget then
+        local tRoot = getEntityRoot(cTarget)
+        if tRoot then
+            moveToCFrame(hrp, getCombatCFrame(tRoot, Config.FarmOffsetMode, Config.FarmDistance))
+            local d = (tRoot.Position - hrp.Position).Magnitude
+            if cTarget:GetAttribute("KnockedDown") == true and d <= 9 then
+                releaseChargeIfActive()
+                fireInput("Execute", true, {})
+                task.delay(0.08, function() fireInput("Execute", false, {}) end)
+            else
+                performAttackCycle(cTarget)
             end
-        elseif Runtime.Contract.Pos and (Runtime.Contract.Pos - hrp.Position).Magnitude > 18 and (Runtime.Contract.State == "searching" or Runtime.Contract.State == "found" or Runtime.Contract.State == "hunting") then
-            moveToCFrame(hrp, CFrame.new(Runtime.Contract.Pos + Vector3.new(0, 4, 0)))
             return true
         end
+    elseif Runtime.Contract.Pos and (Runtime.Contract.Pos - hrp.Position).Magnitude > 18 and (Runtime.Contract.State == "searching" or Runtime.Contract.State == "found" or Runtime.Contract.State == "hunting") then
+        moveToCFrame(hrp, CFrame.new(Runtime.Contract.Pos + Vector3.new(0, 4, 0)))
+        return true
+    end
 
-        if Runtime.Remotes.Contracts and (now - Runtime.Contract.LastActionAt >= 1.8) then
-            Runtime.Contract.LastActionAt = now
+    if Runtime.Remotes.Contracts and (now - Runtime.Contract.LastActionAt >= 1.8) then
+        Runtime.Contract.LastActionAt = now
+        pcall(function()
+            if Runtime.Contract.State == "result" then
+                Runtime.Remotes.Contracts:FireServer("Ack")
+                Runtime.Contract.State = "off"
+                Runtime.Contract.Target = nil
+                Runtime.Contract.Pos = nil
+            elseif Runtime.Contract.State == "off" or Runtime.Contract.State == nil then
+                Runtime.Remotes.Contracts:FireServer("Take")
+            end
+        end)
+    end
+
+    if Runtime.Remotes.BountyTake and Runtime.Modules.Bounty and (now - Runtime.Bounty.LastActionAt >= 2.2) then
+        Runtime.Bounty.LastActionAt = now
+        task.spawn(function()
             pcall(function()
-                if Runtime.Contract.State == "result" then
-                    Runtime.Remotes.Contracts:FireServer("Ack")
-                    Runtime.Contract.State = "off"
-                    Runtime.Contract.Target = nil
-                    Runtime.Contract.Pos = nil
-                elseif Runtime.Contract.State == "off" or Runtime.Contract.State == nil then
-                    Runtime.Remotes.Contracts:FireServer("Take")
+                local st = Runtime.Remotes.BountyTake:InvokeServer("status", "me")
+                if type(st) == "table" and st.done then
+                    Runtime.Remotes.BountyTake:InvokeServer("turnin", "me")
+                end
+                local board = Runtime.Modules.Bounty.Board()
+                local taken = st and st.taken
+                if (not taken or next(taken) == nil) and type(board) == "table" and #board > 0 then
+                    for _, entry in ipairs(board) do
+                        if entry.key and entry.kind ~= "player" then
+                            Runtime.Remotes.BountyTake:InvokeServer("take", entry.key)
+                            Runtime.Bounty.ActiveTargetName = entry.name
+                            break
+                        end
+                    end
                 end
             end)
-            if mode == "Kagemura Contracts" then
-                return true
-            end
-        end
+        end)
     end
-
-    if mode == "Bounty Boards" or mode == "All Jobs" then
-        if Runtime.Remotes.BountyTake and Runtime.Modules.Bounty and (now - Runtime.Bounty.LastActionAt >= 2.2) then
-            Runtime.Bounty.LastActionAt = now
-            task.spawn(function()
-                pcall(function()
-                    local st = Runtime.Remotes.BountyTake:InvokeServer("status", "me")
-                    if type(st) == "table" and st.done then
-                        Runtime.Remotes.BountyTake:InvokeServer("turnin", "me")
-                    end
-                    local board = Runtime.Modules.Bounty.Board()
-                    local taken = st and st.taken
-                    if (not taken or next(taken) == nil) and type(board) == "table" and #board > 0 then
-                        for _, entry in ipairs(board) do
-                            if entry.key and entry.kind ~= "player" then
-                                Runtime.Remotes.BountyTake:InvokeServer("take", entry.key)
-                                Runtime.Bounty.ActiveTargetName = entry.name
-                                break
-                            end
-                        end
-                    end
-                end)
-            end)
-        end
-        if Runtime.Bounty.ActiveTargetName then
-            local entities = getEntitiesFolder()
-            if entities then
-                for _, m in ipairs(entities:GetChildren()) do
-                    if string.find(string.lower(getDisplayName(m)), string.lower(Runtime.Bounty.ActiveTargetName), 1, true) and not isDeadModel(m) then
-                        local r = getEntityRoot(m)
-                        if r then
-                            moveToCFrame(hrp, getCombatCFrame(r, Config.FarmOffsetMode, Config.FarmDistance))
-                            performAttackCycle(m)
-                            return true
-                        end
+    if Runtime.Bounty.ActiveTargetName then
+        local entities = getEntitiesFolder()
+        if entities then
+            for _, m in ipairs(entities:GetChildren()) do
+                if string.find(string.lower(getDisplayName(m)), string.lower(Runtime.Bounty.ActiveTargetName), 1, true) and not isDeadModel(m) then
+                    local r = getEntityRoot(m)
+                    if r then
+                        moveToCFrame(hrp, getCombatCFrame(r, Config.FarmOffsetMode, Config.FarmDistance))
+                        performAttackCycle(m)
+                        return true
                     end
                 end
             end
         end
     end
 
-    if mode == "Jujutsu Tech Calls" or mode == "All Jobs" then
-        if stepMissions(char, hrp) then
-            return true
-        end
+    if stepMissions(char, hrp) then
+        return true
     end
 
     return false
@@ -3303,10 +3594,12 @@ function Runtime.buildTeleportCatalog()
 
     local function addLoc(cat, name, pos)
         if typeof(pos) ~= "Vector3" then return end
-        local key = cat .. "::" .. name
+        local cleanName = tostring(name or ""):gsub("[%[%]]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if cleanName == "" then return end
+        local key = cat .. "::" .. cleanName
         if seen[key] then return end
         seen[key] = true
-        table.insert(list, { Category = cat, Name = name, Label = "[" .. cat .. "] " .. name, Pos = pos })
+        table.insert(list, { Category = cat, Name = cleanName, Label = cleanName, Pos = pos })
     end
 
     addLoc("Key Places & Shrines", "Jujutsu High", Vector3.new(-1420, 62, 810))
@@ -3421,8 +3714,12 @@ function Runtime.buildTeleportCatalog()
     local labels = {}
     for _, item in ipairs(list) do
         if Config.TeleportCategory == "All Locations" or item.Category == Config.TeleportCategory then
-            table.insert(labels, item.Label)
-            Runtime.Teleport.ByLabel[item.Label] = item.Pos
+            local lbl = item.Name
+            if Runtime.Teleport.ByLabel[lbl] then
+                lbl = item.Name .. " - " .. item.Category
+            end
+            table.insert(labels, lbl)
+            Runtime.Teleport.ByLabel[lbl] = item.Pos
         end
     end
     Runtime.Teleport.Labels = labels
@@ -3464,18 +3761,17 @@ trackThread(task.spawn(function()
                 end
 
                 if not handled and Config.AutoQuest then
-                    if Config.QuestMode == "Both" or Config.QuestMode == "Missions Only" then
-                        local ok, res = pcall(stepMissions, char, hrp)
-                        if ok and res then handled = true end
-                    end
-                    if not handled and (Config.QuestMode == "Both" or Config.QuestMode == "Story Only") then
-                        local ok, res = pcall(stepStoryQuest, char, hrp)
-                        if ok and res then handled = true end
+                    local okM, resM = pcall(stepMissions, char, hrp)
+                    if okM and resM then
+                        handled = true
+                    else
+                        local okS, resS = pcall(stepStoryQuest, char, hrp)
+                        if okS and resS then handled = true end
                     end
                 end
 
                 if not handled and Config.AutoFarmHostiles then
-                    local enemy = getNearestHostile(Config.FarmRange, false, Config.FarmTargetFilter)
+                    local enemy = getNearestHostile(math.huge, false, Config.SelectedFarmMobs)
                     if enemy then
                         local eRoot = getEntityRoot(enemy)
                         if eRoot and not isInSafeZone(eRoot.Position) then
@@ -3554,7 +3850,7 @@ end
 
 trackThread(task.spawn(function()
     while Running do
-        local anyESP = Config.ESP_Hostiles or Config.ESP_Players or Config.ESP_LootAndMission or Config.ESP_Shrines
+        local anyESP = Config.ESP_NPC or Config.ESP_Curse or Config.ESP_Boss or Config.ESP_Players or Config.ESP_Material or Config.ESP_Shrines
         if not anyESP then
             for target in pairs(ESPCache) do
                 removeESP(target)
@@ -3565,20 +3861,54 @@ trackThread(task.spawn(function()
             local char, hrp = getMyChar()
             local myPos = hrp and hrp.Position
 
-            if Config.ESP_Hostiles and myPos then
+            if (Config.ESP_NPC or Config.ESP_Curse or Config.ESP_Boss) and myPos then
                 local entities = getEntitiesFolder()
                 if entities then
                     for _, model in ipairs(entities:GetChildren()) do
-                        if isHostileTarget(char, model, false) then
+                        if model ~= char and model:IsA("Model") and not Players:GetPlayerFromCharacter(model) then
                             local r = getEntityRoot(model)
                             local hum = model:FindFirstChildOfClass("Humanoid")
                             local hp = hum and hum.Health or tonumber(model:GetAttribute("Health")) or 100
-                            if r and hp > 0 then
-                                aliveKeys[model] = true
-                                local dist = math.floor((r.Position - myPos).Magnitude)
-                                local isBoss = model:GetAttribute("Boss") ~= nil or model:GetAttribute("BossId") ~= nil
-                                local col = isBoss and Color3.fromRGB(251, 113, 133) or Color3.fromRGB(125, 211, 252)
-                                ensureESP(model, r, string.format("%s [%dHP | %dm]", getDisplayName(model), math.floor(hp), dist), col)
+                            if r and not isDeadModel(model, hum) then
+                                local isBoss = model:GetAttribute("Boss") ~= nil
+                                    or model:GetAttribute("BossId") ~= nil
+                                    or model:GetAttribute("ChallengeBoss") ~= nil
+                                local faction = model:GetAttribute("Faction")
+                                local isCurse = not isBoss and (model:GetAttribute("CurseKind") ~= nil
+                                    or model:GetAttribute("CurseGrade") ~= nil
+                                    or model:GetAttribute("Vengeful") ~= nil
+                                    or model:GetAttribute("Curse") ~= nil
+                                    or faction == "Curse")
+                                local isNpc = not isBoss and not isCurse and not isCivilian(model)
+                                if isBoss and Config.ESP_Boss then
+                                    aliveKeys[model] = true
+                                    local dist = math.floor((r.Position - myPos).Magnitude)
+                                    ensureESP(model, r, string.format("[BOSS] %s [%dHP | %dm]", getDisplayName(model), math.floor(hp), dist), Color3.fromRGB(251, 113, 133))
+                                elseif isCurse and Config.ESP_Curse then
+                                    aliveKeys[model] = true
+                                    local dist = math.floor((r.Position - myPos).Magnitude)
+                                    ensureESP(model, r, string.format("%s [%dHP | %dm]", getDisplayName(model), math.floor(hp), dist), Color3.fromRGB(167, 139, 250))
+                                elseif isNpc and Config.ESP_NPC then
+                                    aliveKeys[model] = true
+                                    local dist = math.floor((r.Position - myPos).Magnitude)
+                                    ensureESP(model, r, string.format("%s [%dHP | %dm]", getDisplayName(model), math.floor(hp), dist), Color3.fromRGB(125, 211, 252))
+                                end
+                            end
+                        end
+                    end
+                end
+                if Config.ESP_NPC then
+                    local setup = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("Setup")
+                    local kaisenFolder = setup and setup:FindFirstChild("Kaisen")
+                    if kaisenFolder then
+                        for _, npc in ipairs(kaisenFolder:GetDescendants()) do
+                            if npc:IsA("Model") and not aliveKeys[npc] then
+                                local r = getEntityRoot(npc)
+                                if r then
+                                    aliveKeys[npc] = true
+                                    local dist = math.floor((r.Position - myPos).Magnitude)
+                                    ensureESP(npc, r, string.format("NPC: %s [%dm]", getDisplayName(npc), dist), Color3.fromRGB(94, 234, 212))
+                                end
                             end
                         end
                     end
@@ -3600,23 +3930,18 @@ trackThread(task.spawn(function()
                 end
             end
 
-            if Config.ESP_LootAndMission and myPos then
-                for _, bag in ipairs(CollectionService:GetTagged("LootBag")) do
-                    if not bag:GetAttribute("Looted") then
-                        local r = getEntityRoot(bag)
-                        if r then
-                            aliveKeys[bag] = true
-                            local dist = math.floor((r.Position - myPos).Magnitude)
-                            ensureESP(bag, r, string.format("Loot Bag [%dm]", dist), Color3.fromRGB(134, 239, 172))
-                        end
-                    end
+            if Config.ESP_Material and myPos then
+                if #Runtime.Loot.Items == 0 then
+                    Runtime.scanPlaceLootables()
                 end
-                for _, drop in ipairs(CollectionService:GetTagged("Dropped")) do
-                    local r = getEntityRoot(drop)
-                    if r then
-                        aliveKeys[drop] = true
-                        local dist = math.floor((r.Position - myPos).Magnitude)
-                        ensureESP(drop, r, string.format("Drop [%dm]", dist), Color3.fromRGB(253, 224, 71))
+                for _, entry in ipairs(Runtime.Loot.Items) do
+                    local tgt = entry.Object or entry.Root
+                    if tgt and tgt.Parent and entry.Root and entry.Root.Parent then
+                        if not entry.Prompt or entry.Prompt.Enabled then
+                            aliveKeys[tgt] = true
+                            local dist = math.floor((entry.Root.Position - myPos).Magnitude)
+                            ensureESP(tgt, entry.Root, string.format("%s [%dm]", entry.Label, dist), Color3.fromRGB(134, 239, 172))
+                        end
                     end
                 end
             end
@@ -3671,7 +3996,7 @@ local Window = WindUI:CreateWindow({
     Icon = MENU_ICON,
     Author = "Calamity • DeltaX Optimized",
     Folder = "ZeroSnow",
-    Size = UDim2.fromOffset(580, 440),
+    Size = UDim2.fromOffset(680, 490),
     Transparent = true,
     Theme = "ZeroSnow",
     Resizable = true,
@@ -3708,7 +4033,134 @@ pcall(function()
     })
 end)
 
-if IS_CUSTOM_IMAGE then
+Runtime.UI.PatchedGuis = setmetatable({}, { __mode = "k" })
+Runtime.UI.Dropdowns = {}
+
+function Runtime.patchScrollingContainer(sf)
+    if not (sf and sf:IsA("ScrollingFrame")) then return end
+    pcall(function()
+        local layout = sf:FindFirstChildOfClass("UIListLayout")
+        if layout and layout.FillDirection == Enum.FillDirection.Vertical then
+            sf.AutomaticCanvasSize = Enum.AutomaticSize.Y
+            sf.ScrollingDirection = Enum.ScrollingDirection.Y
+            sf.ScrollBarThickness = 4
+            local pad = sf:FindFirstChildOfClass("UIPadding")
+            if not pad then
+                pad = Instance.new("UIPadding")
+                pad.Parent = sf
+            end
+            if pad.PaddingBottom.Offset < 24 then
+                pad.PaddingBottom = UDim.new(0, 24)
+            end
+            if pad.PaddingRight.Offset < 8 then
+                pad.PaddingRight = UDim.new(0, 8)
+            end
+        end
+    end)
+end
+
+function Runtime.patchDropdownElementGui(obj)
+    if not (obj and obj.Parent) then return end
+    pcall(function()
+        if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+            if obj.TextTruncate ~= Enum.TextTruncate.None then
+                obj.TextTruncate = Enum.TextTruncate.None
+            end
+        elseif obj:IsA("ScrollingFrame") then
+            Runtime.patchScrollingContainer(obj)
+            local parentObj = obj.Parent
+            if parentObj and parentObj:IsA("GuiObject") then
+                local sc = parentObj:FindFirstChildOfClass("UISizeConstraint") or obj:FindFirstChildOfClass("UISizeConstraint")
+                if sc then
+                    sc.MaxSize = Vector2.new(math.max(sc.MaxSize.X, 460), math.max(sc.MaxSize.Y, 360))
+                end
+                local pName = string.lower(parentObj.Name)
+                local oName = string.lower(obj.Name)
+                local looksDropdown = string.find(pName, "dropdown", 1, true)
+                    or string.find(pName, "menu", 1, true)
+                    or string.find(oName, "menu", 1, true)
+                    or string.find(oName, "dropdown", 1, true)
+                    or (parentObj.Size.X.Scale == 0 and parentObj.Size.X.Offset >= 100 and parentObj.Size.X.Offset < 320 and obj:FindFirstChildOfClass("UIListLayout"))
+                if looksDropdown and parentObj.Size.X.Scale == 0 and parentObj.Size.X.Offset > 60 and parentObj.Size.X.Offset < 330 then
+                    parentObj.Size = UDim2.new(0, 330, parentObj.Size.Y.Scale, parentObj.Size.Y.Offset)
+                end
+            end
+            for _, row in ipairs(obj:GetChildren()) do
+                if row:IsA("GuiObject") and not row:IsA("UIListLayout") and not row:IsA("UIPadding") and not row:IsA("UICorner") and not row:IsA("UIStroke") then
+                    if row.Size.Y.Scale == 0 and row.Size.Y.Offset > 0 and row.Size.Y.Offset < 32 then
+                        row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, 32)
+                    end
+                    for _, sub in ipairs(row:GetDescendants()) do
+                        if sub:IsA("TextLabel") or sub:IsA("TextButton") then
+                            sub.TextTruncate = Enum.TextTruncate.None
+                            sub.TextWrapped = false
+                        end
+                    end
+                end
+            end
+        elseif obj:IsA("GuiButton") or obj:IsA("Frame") then
+            local sx = obj.Size.X
+            local sy = obj.Size.Y
+            if sx.Scale == 0 and sx.Offset >= 115 and sx.Offset <= 215 and sy.Scale == 0 and sy.Offset >= 24 and sy.Offset <= 42 then
+                local hasArrow = false
+                local hasValText = false
+                for _, c in ipairs(obj:GetDescendants()) do
+                    if c:IsA("ImageLabel") and c.AbsoluteSize.X > 0 and c.AbsoluteSize.X <= 24 then
+                        hasArrow = true
+                    elseif c:IsA("TextLabel") and c.Text ~= "" then
+                        hasValText = true
+                        c.TextTruncate = Enum.TextTruncate.None
+                        c.TextWrapped = false
+                    end
+                end
+                if hasArrow or hasValText then
+                    obj.Size = UDim2.new(0, 260, sy.Scale, sy.Offset)
+                end
+            end
+        end
+    end)
+end
+
+function Runtime.patchRegisteredDropdown(dd)
+    if type(dd) ~= "table" then return end
+    local visited = {}
+    local function walk(tbl, depth)
+        if depth > 2 or type(tbl) ~= "table" or visited[tbl] then return end
+        visited[tbl] = true
+        for _, v in pairs(tbl) do
+            if typeof(v) == "Instance" then
+                Runtime.patchDropdownElementGui(v)
+                for _, sub in ipairs(v:GetDescendants()) do
+                    Runtime.patchDropdownElementGui(sub)
+                end
+            elseif type(v) == "table" then
+                walk(v, depth + 1)
+            end
+        end
+    end
+    pcall(walk, dd, 0)
+end
+
+function Runtime.registerDropdown(dd)
+    if dd then
+        table.insert(Runtime.UI.Dropdowns, dd)
+        task.defer(function()
+            Runtime.patchRegisteredDropdown(dd)
+        end)
+    end
+    return dd
+end
+
+function Runtime.syncWindUIChrome()
+    if not Running then return end
+    local roots = {}
+    if type(gethui) == "function" then
+        local okG, g = pcall(gethui)
+        if okG and g then table.insert(roots, g) end
+    end
+    pcall(function() table.insert(roots, safeService("CoreGui")) end)
+    if PlayerGui then table.insert(roots, PlayerGui) end
+
     local function patchIconInstance(img)
         img.Image = MENU_ICON
         img.ImageColor3 = Color3.new(1, 1, 1)
@@ -3719,219 +4171,149 @@ if IS_CUSTOM_IMAGE then
         img.Visible = true
     end
 
-    local function syncWindUIIcon()
-        if not Running then return end
-        local roots = {}
-        if type(gethui) == "function" then
-            local okG, g = pcall(gethui)
-            if okG and g then table.insert(roots, g) end
-        end
-        pcall(function() table.insert(roots, safeService("CoreGui")) end)
-        if PlayerGui then table.insert(roots, PlayerGui) end
-
-        for _, root in ipairs(roots) do
-            if root then
-                pcall(function()
-                    for _, gui in ipairs(root:GetChildren()) do
-                        if gui:IsA("ScreenGui") and gui.Name ~= "ZeroSnow_ESP" and gui.Name ~= "ZeroSnowFastTest" then
-                            local hasMenuTitle = false
-                            for _, desc in ipairs(gui:GetDescendants()) do
-                                if desc:IsA("ImageLabel") and desc.Image == MENU_ICON then
-                                    patchIconInstance(desc)
-                                elseif desc:IsA("TextLabel") and desc.Text == MENU_TITLE then
-                                    hasMenuTitle = true
-                                end
+    for _, root in ipairs(roots) do
+        if root then
+            pcall(function()
+                for _, gui in ipairs(root:GetChildren()) do
+                    if gui:IsA("ScreenGui") and gui.Name ~= "ZeroSnow_ESP" and gui.Name ~= "ZeroSnowFastTest" then
+                        local hasMenuTitle = false
+                        for _, desc in ipairs(gui:GetDescendants()) do
+                            if desc:IsA("TextLabel") and desc.Text == MENU_TITLE then
+                                hasMenuTitle = true
+                            elseif IS_CUSTOM_IMAGE and desc:IsA("ImageLabel") and desc.Image == MENU_ICON then
+                                patchIconInstance(desc)
                             end
-                            if hasMenuTitle then
-                                for _, desc in ipairs(gui:GetDescendants()) do
-                                    if desc:IsA("TextLabel") and desc.Text == MENU_TITLE and desc.Parent then
-                                        local parent = desc.Parent
-                                        for _, sib in ipairs(parent:GetChildren()) do
-                                            if sib:IsA("ImageLabel") and sib.Name ~= "Shadow" and (sib.Image == "" or sib.Image == MENU_ICON) and sib.AbsoluteSize.X <= 64 then
-                                                patchIconInstance(sib)
-                                            end
+                        end
+                        if hasMenuTitle then
+                            for _, desc in ipairs(gui:GetDescendants()) do
+                                Runtime.patchDropdownElementGui(desc)
+                                if IS_CUSTOM_IMAGE and desc:IsA("TextLabel") and desc.Text == MENU_TITLE and desc.Parent then
+                                    local parent = desc.Parent
+                                    for _, sib in ipairs(parent:GetChildren()) do
+                                        if sib:IsA("ImageLabel") and sib.Name ~= "Shadow" and (sib.Image == "" or sib.Image == MENU_ICON) and sib.AbsoluteSize.X <= 64 then
+                                            patchIconInstance(sib)
                                         end
-                                        if parent.Parent then
-                                            for _, sib in ipairs(parent.Parent:GetChildren()) do
-                                                if sib:IsA("ImageLabel") and sib.Name ~= "Shadow" and (sib.Image == "" or sib.Image == MENU_ICON) and sib.AbsoluteSize.X > 0 and sib.AbsoluteSize.X <= 64 then
-                                                    patchIconInstance(sib)
-                                                end
+                                    end
+                                    if parent.Parent then
+                                        for _, sib in ipairs(parent.Parent:GetChildren()) do
+                                            if sib:IsA("ImageLabel") and sib.Name ~= "Shadow" and (sib.Image == "" or sib.Image == MENU_ICON) and sib.AbsoluteSize.X > 0 and sib.AbsoluteSize.X <= 64 then
+                                                patchIconInstance(sib)
                                             end
                                         end
                                     end
                                 end
                             end
+                            if not Runtime.UI.PatchedGuis[gui] then
+                                Runtime.UI.PatchedGuis[gui] = true
+                                trackConn(gui.DescendantAdded:Connect(function(added)
+                                    if not Running then return end
+                                    task.defer(function()
+                                        Runtime.patchDropdownElementGui(added)
+                                    end)
+                                end))
+                            end
                         end
                     end
-                end)
-            end
+                end
+            end)
         end
     end
-
-    task.defer(syncWindUIIcon)
-    task.delay(0.3, syncWindUIIcon)
-    task.delay(1.0, syncWindUIIcon)
+    for _, dd in ipairs(Runtime.UI.Dropdowns) do
+        Runtime.patchRegisteredDropdown(dd)
+    end
 end
 
-local FarmTab = Window:Tab({ Title = "Farm", Icon = "compass" })
+task.defer(Runtime.syncWindUIChrome)
+task.delay(0.35, Runtime.syncWindUIChrome)
+task.delay(1.1, Runtime.syncWindUIChrome)
 
-local QuestSec = FarmTab:Section({ Title = "Auto Quest (Missions & Story)", Opened = true })
-QuestSec:Toggle({
+local function syncChargeOnAutomationOff()
+    if not (Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest) then
+        releaseChargeIfActive()
+    end
+end
+
+Runtime.UI.FarmTab = Window:Tab({ Title = "Farm", Icon = "compass" })
+
+Runtime.UI.QuestSec = Runtime.UI.FarmTab:Section({ Title = "Auto Quest", Opened = true })
+Runtime.UI.QuestSec:Toggle({
     Title = "Auto Quest",
-    Desc = "Completes Jujutsu Tech Missions & Story Quests safely (ignores Civilians).",
     Value = false,
     Callback = function(v)
         Config.AutoQuest = v
+        syncChargeOnAutomationOff()
     end,
 })
-QuestSec:Dropdown({
-    Title = "Quest Mode",
-    Values = { "Both", "Missions Only", "Story Only" },
-    Value = "Both",
-    Multi = false,
-    Callback = function(v)
-        Config.QuestMode = v
-    end,
-})
-QuestSec:Toggle({
-    Title = "Auto Clock-In Phone",
-    Value = true,
-    Callback = function(v)
-        Config.AutoClockIn = v
-    end,
-})
-QuestSec:Toggle({
-    Title = "Auto Answer Ijichi Call",
-    Value = true,
-    Callback = function(v)
-        Config.AutoAnswerCall = v
-    end,
-})
-QuestSec:Toggle({
-    Title = "Auto Advance Story Dialogue",
-    Value = true,
-    Callback = function(v)
-        Config.AutoAdvanceDialogue = v
-    end,
-})
-QuestSec:Toggle({
-    Title = "Auto Job (Contracts / Bounties / Calls)",
-    Desc = "Automates Kagemura Contracts, Bounty Boards, or Jujutsu Tech Calls.",
+
+Runtime.UI.JobSec = Runtime.UI.FarmTab:Section({ Title = "Auto Job", Opened = true })
+Runtime.UI.JobSec:Toggle({
+    Title = "Auto Job",
     Value = false,
     Callback = function(v)
         Config.AutoJob = v
-    end,
-})
-QuestSec:Dropdown({
-    Title = "Job Mode",
-    Values = { "Kagemura Contracts", "Jujutsu Tech Calls", "Bounty Boards", "All Jobs" },
-    Value = "Kagemura Contracts",
-    Multi = false,
-    Callback = function(v)
-        Config.JobMode = v
-    end,
-})
-QuestSec:Button({
-    Title = "Manual Clock In / Out",
-    Desc = "Toggles Phone Jujutsu Tech work status.",
-    Icon = "phone",
-    Callback = function()
-        if PhoneRemote then
-            local state = LocalPlayer:GetAttribute("PhoneState")
-            pcall(function()
-                PhoneRemote:FireServer(state == "waiting" and "Out" or "In")
-            end)
-        end
+        syncChargeOnAutomationOff()
     end,
 })
 
-FarmTab:Divider()
+Runtime.UI.FarmTab:Divider()
 
-local FarmSec = FarmTab:Section({ Title = "Auto Farm & Drops", Opened = true })
-FarmSec:Toggle({
-    Title = "Auto Farm Hostiles / Curses",
-    Desc = "Farms Curses, Curse Users, NPCs, or Bosses based on filter.",
+Runtime.UI.FarmSec = Runtime.UI.FarmTab:Section({ Title = "Auto Farm", Opened = true })
+Runtime.UI.FarmSec:Toggle({
+    Title = "Auto Farm",
     Value = false,
     Callback = function(v)
         Config.AutoFarmHostiles = v
+        syncChargeOnAutomationOff()
     end,
 })
-FarmSec:Dropdown({
-    Title = "Farm Target Filter",
-    Values = { "All Hostiles", "Curses Only", "Curse Users & NPCs", "Bosses Only" },
-    Value = "All Hostiles",
-    Multi = false,
+Runtime.UI.FarmMobDropdown = Runtime.registerDropdown(Runtime.UI.FarmSec:Dropdown({
+    Title = "Mob Selection",
+    Values = Runtime.Farm.Options,
+    Value = Config.SelectedFarmMobs,
+    Multi = true,
+    AllowNone = true,
     Callback = function(v)
-        Config.FarmTargetFilter = v
+        Config.SelectedFarmMobs = Runtime.normalizeSelection(v, { "All Hostiles" })
     end,
-})
-FarmSec:Toggle({
-    Title = "Auto Patrol Spawn Hotspots",
-    Desc = "Moves between map hotspots when no matching hostiles are in range.",
-    Value = true,
-    Callback = function(v)
-        Config.FarmPatrol = v
-    end,
-})
-FarmSec:Toggle({
-    Title = "Auto Collect LootBags & Drops",
-    Value = false,
-    Callback = function(v)
-        Config.AutoCollectLoot = v
-    end,
-})
-FarmSec:Toggle({
-    Title = "Teleport to Distant Drops",
-    Value = true,
-    Callback = function(v)
-        Config.AutoLootMove = v
-    end,
-})
-FarmSec:Slider({
-    Title = "Loot Scan Range (Studs)",
-    Step = 10,
-    Value = { Min = 30, Max = 400, Default = 180 },
-    Callback = function(v)
-        Config.AutoLootRange = tonumber(v) or 180
-    end,
-})
-FarmSec:Toggle({
-    Title = "Auto Absorb Cursed Orbs",
-    Value = false,
-    Callback = function(v)
-        Config.AutoAbsorb = v
-    end,
-})
-FarmSec:Dropdown({
-    Title = "Farm Position",
-    Values = { "Behind", "Above" },
-    Value = "Behind",
-    Multi = false,
-    Callback = function(v)
-        Config.FarmOffsetMode = v
-    end,
-})
-FarmSec:Slider({
-    Title = "Farm Offset (Studs)",
-    Step = 0.5,
-    Value = { Min = 3, Max = 10, Default = 5.5 },
-    Callback = function(v)
-        Config.FarmDistance = tonumber(v) or 5.5
-    end,
-})
+}))
 
-FarmTab:Divider()
+Runtime.UI.FarmTab:Divider()
 
-Runtime.UI.RaidSec = FarmTab:Section({ Title = "Auto Raid", Opened = true })
-Runtime.UI.RaidSec:Toggle({
+Runtime.UI.LootSec = Runtime.UI.FarmTab:Section({ Title = "Auto Loot", Opened = true })
+do
+    local _, initialLootOpts = Runtime.scanPlaceLootables()
+    Runtime.Loot.LastOptSig = table.concat(initialLootOpts, "|")
+    Runtime.UI.LootSec:Toggle({
+        Title = "Auto Loot",
+        Value = false,
+        Callback = function(v)
+            Config.AutoCollectLoot = v
+        end,
+    })
+    Runtime.UI.LootDropdown = Runtime.registerDropdown(Runtime.UI.LootSec:Dropdown({
+        Title = "Material / Item Selection",
+        Values = initialLootOpts,
+        Value = Config.SelectedLootItems,
+        Multi = true,
+        AllowNone = true,
+        Callback = function(v)
+            Config.SelectedLootItems = Runtime.normalizeSelection(v, { "All Materials & Drops" })
+        end,
+    }))
+end
+
+Runtime.UI.FarmTab:Divider()
+
+Runtime.UI.RaidSec = Runtime.UI.FarmTab:Section({ Title = "Auto Raid", Opened = true })
+Runtime.UI.AutoRaidToggle = Runtime.UI.RaidSec:Toggle({
     Title = "Auto Raid",
-    Desc = "Enters RaidZone, votes Grade, starts & clears Raid waves.",
     Value = false,
     Callback = function(v)
         Config.AutoRaid = v
+        syncChargeOnAutomationOff()
     end,
 })
-Runtime.UI.RaidSec:Dropdown({
+Runtime.registerDropdown(Runtime.UI.RaidSec:Dropdown({
     Title = "Raid Zone",
     Values = { "Ton Room (ton)", "Disciplinary Pit (pit)", "Cursed Warehouse (vault)" },
     Value = "Ton Room (ton)",
@@ -3939,101 +4321,64 @@ Runtime.UI.RaidSec:Dropdown({
     Callback = function(v)
         Config.SelectedRaid = v
     end,
-})
-Runtime.UI.RaidSec:Dropdown({
-    Title = "Raid Grade",
+}))
+Runtime.registerDropdown(Runtime.UI.RaidSec:Dropdown({
+    Title = "Grade",
     Values = { "1", "2", "3", "4", "5", "6" },
     Value = "1",
     Multi = false,
     Callback = function(v)
         Config.RaidGrade = tonumber(v) or 1
     end,
-})
+}))
 Runtime.UI.RaidSec:Toggle({
-    Title = "Auto Skip Wave Wait",
+    Title = "Auto Skip Wait",
     Value = true,
     Callback = function(v)
         Config.AutoSkipRaidWait = v
     end,
 })
-Runtime.UI.RaidSec:Toggle({
-    Title = "Auto Leave After Clear",
-    Value = true,
-    Callback = function(v)
-        Config.AutoLeaveRaid = v
+Runtime.UI.RaidSec:Button({
+    Title = "Force Leave Raid",
+    Icon = "log-out",
+    Callback = function()
+        Runtime.forceLeaveRaid()
     end,
 })
 
-FarmTab:Divider()
+Runtime.UI.FarmTab:Divider()
 
-Runtime.UI.BossSec = FarmTab:Section({ Title = "Auto Boss & Live Tracker", Opened = true })
-Runtime.UI.BossStatusPara = Runtime.UI.BossSec:Paragraph({
-    Title = "Live Boss Status",
-    Desc = "Scanning bosses...",
-})
+Runtime.UI.BossSec = Runtime.UI.FarmTab:Section({ Title = "Auto Boss", Opened = true })
 do
     local bossNames = { "Nearest Alive" }
     for _, def in ipairs(Runtime.Boss.Defs) do
         table.insert(bossNames, def.Name)
     end
-    Runtime.UI.BossSec:Dropdown({
-        Title = "Target Boss",
+    Runtime.registerDropdown(Runtime.UI.BossSec:Dropdown({
+        Title = "Selection",
         Values = bossNames,
-        Value = "Nearest Alive",
-        Multi = false,
+        Value = Config.SelectedBosses,
+        Multi = true,
+        AllowNone = true,
         Callback = function(v)
-            Config.SelectedBoss = v
+            Config.SelectedBosses = Runtime.normalizeSelection(v, { "Nearest Alive" })
         end,
-    })
+    }))
 end
 Runtime.UI.BossSec:Toggle({
     Title = "Auto Boss",
-    Desc = "Hunts spawned bosses, accepts BossRoom prompts & triggers gates.",
     Value = false,
     Callback = function(v)
         Config.AutoBoss = v
-    end,
-})
-Runtime.UI.BossSec:Button({
-    Title = "TP to Selected Boss Door",
-    Icon = "skull",
-    Callback = function()
-        for _, st in ipairs(Runtime.getBossStatuses()) do
-            if Config.SelectedBoss == "Nearest Alive" and st.model then
-                local r = getEntityRoot(st.model)
-                if r then Runtime.teleportToPosition(r.Position) return end
-            elseif st.def.Name == Config.SelectedBoss then
-                local pos = st.def.Door or (st.gate and getEntityRoot(st.gate) and getEntityRoot(st.gate).Position)
-                if pos then Runtime.teleportToPosition(pos) return end
-            end
-        end
+        syncChargeOnAutomationOff()
     end,
 })
 
-trackThread(task.spawn(function()
-    while Running do
-        local statuses = Runtime.getBossStatuses()
-        local lines = {}
-        for _, st in ipairs(statuses) do
-            table.insert(lines, st.def.Name .. ": " .. st.detail)
-        end
-        local text = table.concat(lines, "\n")
-        if text ~= Runtime.Boss.StatusText and Runtime.UI.BossStatusPara and Runtime.UI.BossStatusPara.SetDesc then
-            Runtime.Boss.StatusText = text
-            pcall(function()
-                Runtime.UI.BossStatusPara:SetDesc(text)
-            end)
-        end
-        task.wait(1.0)
-    end
-end))
+Runtime.UI.CombatTab = Window:Tab({ Title = "Combat", Icon = "swords" })
 
-local CombatTab = Window:Tab({ Title = "Combat", Icon = "swords" })
-
-local ParrySec = CombatTab:Section({ Title = "Auto Parry Engine", Opened = true })
-ParrySec:Toggle({
+Runtime.UI.ParrySec = Runtime.UI.CombatTab:Section({ Title = "Auto Parry", Opened = true })
+Runtime.UI.ParrySec:Toggle({
     Title = "Auto Parry",
-    Desc = "100% Perfect Block across players, mobs, bosses, and long-range skills with smart M1 anti-conflict.",
     Value = false,
     Callback = function(v)
         Config.AutoParry = v
@@ -4041,175 +4386,56 @@ ParrySec:Toggle({
     end,
 })
 
-CombatTab:Divider()
+Runtime.UI.VisualTab = Window:Tab({ Title = "Visual", Icon = "eye" })
 
-local AttackSec = CombatTab:Section({ Title = "Auto M1 & Attack Assist", Opened = true })
-AttackSec:Paragraph({
-    Title = "Server Limit Notice",
-    Desc = "Swing speed & cooldowns are server-checked (~1-2 hits/s). Auto M1 removes manual hold delay and pairs with Aim-Lock, Target Magnet, Critical, and Skills.",
-})
-AttackSec:Toggle({
-    Title = "Auto M1 (Packet Input)",
-    Desc = "Automatically swings at max allowed server cadence without holding click.",
+Runtime.UI.ESPSec = Runtime.UI.VisualTab:Section({ Title = "ESP", Opened = true })
+Runtime.UI.ESPSec:Toggle({
+    Title = "Esp Npc",
     Value = false,
     Callback = function(v)
-        Config.FastAttack = v
+        Config.ESP_NPC = v
     end,
 })
-AttackSec:Slider({
-    Title = "Input Cadence (ms)",
-    Step = 10,
-    Value = { Min = 40, Max = 180, Default = 60 },
-    Callback = function(v)
-        Config.FastAttackDelay = (tonumber(v) or 60) / 1000
-    end,
-})
-AttackSec:Toggle({
-    Title = "Auto Aim Target",
-    Desc = "Locks aim and faces nearest hostile while attacking.",
-    Value = true,
-    Callback = function(v)
-        Config.AutoAim = v
-    end,
-})
-AttackSec:Toggle({
-    Title = "Long Attack / Target Magnet",
-    Desc = "Snaps behind hostile target or auto-aims ranged weapons.",
+Runtime.UI.ESPSec:Toggle({
+    Title = "Esp Curse",
     Value = false,
     Callback = function(v)
-        Config.LongAttack = v
+        Config.ESP_Curse = v
     end,
 })
-AttackSec:Dropdown({
-    Title = "Long Attack Mode",
-    Values = { "Behind", "Above", "Ranged Only" },
-    Value = "Behind",
-    Multi = false,
-    Callback = function(v)
-        Config.LongAttackMode = v
-    end,
-})
-AttackSec:Slider({
-    Title = "Long Attack Range (Studs)",
-    Step = 5,
-    Value = { Min = 15, Max = 140, Default = 65 },
-    Callback = function(v)
-        Config.LongAttackRange = tonumber(v) or 65
-    end,
-})
-AttackSec:Slider({
-    Title = "Magnet Offset (Studs)",
-    Step = 0.5,
-    Value = { Min = 3, Max = 9, Default = 5.5 },
-    Callback = function(v)
-        Config.MagnetDistance = tonumber(v) or 5.5
-    end,
-})
-AttackSec:Toggle({
-    Title = "Auto Critical (R)",
+Runtime.UI.ESPSec:Toggle({
+    Title = "Esp Boss",
     Value = false,
     Callback = function(v)
-        Config.AutoCritical = v
+        Config.ESP_Boss = v
     end,
 })
-AttackSec:Toggle({
-    Title = "Auto Guard Break (R on Block)",
-    Desc = "Automatically breaks enemy/player block with Heavy Attack without M1 hang.",
-    Value = false,
-    Callback = function(v)
-        Config.AutoGuardBreak = v
-    end,
-})
-AttackSec:Toggle({
-    Title = "Auto Clash / Veil Chant",
-    Desc = "Automatically wins 3-button & Round 1-3 Clash minigames.",
-    Value = false,
-    Callback = function(v)
-        Config.AutoClash = v
-    end,
-})
-AttackSec:Toggle({
-    Title = "Auto Skill Weave",
-    Desc = "Automatically weaves available WeaponClass techniques.",
-    Value = false,
-    Callback = function(v)
-        Config.AutoSkillWeave = v
-    end,
-})
-AttackSec:Toggle({
-    Title = "Auto Execute Knocked",
-    Value = false,
-    Callback = function(v)
-        Config.AutoExecute = v
-    end,
-})
-
-CombatTab:Divider()
-
-local EnergySec = CombatTab:Section({ Title = "Cursed Energy & Senses", Opened = true })
-EnergySec:Toggle({
-    Title = "Auto Charge Cursed Energy",
-    Desc = "Automatically holds Charge (C) when CE drops below threshold.",
-    Value = false,
-    Callback = function(v)
-        Config.AutoChargeCE = v
-        if not v then
-            fireInput("Charge", false, {})
-        end
-    end,
-})
-EnergySec:Slider({
-    Title = "Charge Below (%)",
-    Step = 5,
-    Value = { Min = 10, Max = 90, Default = 40 },
-    Callback = function(v)
-        Config.ChargeBelowPct = tonumber(v) or 40
-    end,
-})
-EnergySec:Toggle({
-    Title = "Auto Cursed Sense (J)",
-    Value = false,
-    Callback = function(v)
-        Config.AutoCursedSense = v
-    end,
-})
-
-local VisualTab = Window:Tab({ Title = "Visual", Icon = "eye" })
-
-local ESPSec = VisualTab:Section({ Title = "ESP Overlays", Opened = true })
-ESPSec:Toggle({
-    Title = "ESP Curses & Hostiles",
-    Value = false,
-    Callback = function(v)
-        Config.ESP_Hostiles = v
-    end,
-})
-ESPSec:Toggle({
-    Title = "ESP Players",
+Runtime.UI.ESPSec:Toggle({
+    Title = "Esp player",
     Value = false,
     Callback = function(v)
         Config.ESP_Players = v
     end,
 })
-ESPSec:Toggle({
-    Title = "ESP LootBags & Drops",
+Runtime.UI.ESPSec:Toggle({
+    Title = "Esp Material",
     Value = false,
     Callback = function(v)
-        Config.ESP_LootAndMission = v
+        Config.ESP_Material = v
     end,
 })
-ESPSec:Toggle({
-    Title = "ESP Shrines",
+Runtime.UI.ESPSec:Toggle({
+    Title = "Esp shrine",
     Value = false,
     Callback = function(v)
         Config.ESP_Shrines = v
     end,
 })
 
-VisualTab:Divider()
+Runtime.UI.VisualTab:Divider()
 
-local DisplaySec = VisualTab:Section({ Title = "Display & Effects", Opened = true })
-DisplaySec:Toggle({
+Runtime.UI.DisplaySec = Runtime.UI.VisualTab:Section({ Title = "Display & Effects", Opened = true })
+Runtime.UI.DisplaySec:Toggle({
     Title = "Low-FX / FPS Boost",
     Desc = "Disables heavy particles & global shadows for smoother mobile FPS.",
     Value = false,
@@ -4218,7 +4444,7 @@ DisplaySec:Toggle({
         toggleLowFX(v)
     end,
 })
-DisplaySec:Toggle({
+Runtime.UI.DisplaySec:Toggle({
     Title = "No Fog & Clear Vision",
     Desc = "Removes map fog, atmosphere haze, and WorldFocus blur.",
     Value = false,
@@ -4228,101 +4454,84 @@ DisplaySec:Toggle({
     end,
 })
 
-local MiscTab = Window:Tab({ Title = "Misc", Icon = "sliders-horizontal" })
+Runtime.UI.MiscTab = Window:Tab({ Title = "Misc", Icon = "sliders-horizontal" })
 
-local MoveSec = MiscTab:Section({ Title = "Movement & Survivability", Opened = true })
-MoveSec:Toggle({
-    Title = "Custom WalkSpeed",
+Runtime.UI.MoveSec = Runtime.UI.MiscTab:Section({ Title = "Movement", Opened = true })
+Runtime.UI.MoveSec:Toggle({
+    Title = "Walkspeed",
     Value = false,
     Callback = function(v)
         Config.WalkSpeedEnabled = v
     end,
 })
-MoveSec:Slider({
-    Title = "WalkSpeed",
+Runtime.UI.MoveSec:Slider({
+    Title = "Walkspeed",
     Step = 1,
     Value = { Min = 16, Max = 100, Default = 28 },
     Callback = function(v)
         Config.WalkSpeedValue = tonumber(v) or 28
     end,
 })
-MoveSec:Toggle({
-    Title = "Custom JumpPower",
+Runtime.UI.MoveSec:Toggle({
+    Title = "Jump",
     Value = false,
     Callback = function(v)
         Config.JumpPowerEnabled = v
     end,
 })
-MoveSec:Slider({
-    Title = "JumpPower",
+Runtime.UI.MoveSec:Slider({
+    Title = "Jump",
     Step = 2,
     Value = { Min = 50, Max = 160, Default = 65 },
     Callback = function(v)
         Config.JumpPowerValue = tonumber(v) or 65
     end,
 })
-MoveSec:Toggle({
+Runtime.UI.MoveSec:Toggle({
     Title = "Infinite Air Jump",
     Value = false,
     Callback = function(v)
         Config.InfiniteAirJump = v
     end,
 })
-MoveSec:Toggle({
+Runtime.UI.MoveSec:Toggle({
     Title = "Noclip",
     Value = false,
     Callback = function(v)
         Config.Noclip = v
     end,
 })
-MoveSec:Toggle({
-    Title = "Soft Fall Velocity Cap",
-    Desc = "Prevents excessive fall speed accumulation.",
-    Value = false,
-    Callback = function(v)
-        Config.NoFallStun = v
-    end,
-})
 
-MiscTab:Divider()
+Runtime.UI.MiscTab:Divider()
 
-Runtime.UI.StatsSec = MiscTab:Section({ Title = "Auto Stats", Opened = true })
+Runtime.UI.StatsSec = Runtime.UI.MiscTab:Section({ Title = "Auto Stats", Opened = true })
 Runtime.UI.StatsSec:Toggle({
-    Title = "Auto Invest Stats",
-    Desc = "Automatically spends InvestmentPoints respecting StatCap.",
+    Title = "Auto Stats",
     Value = false,
     Callback = function(v)
         Config.AutoStats = v
     end,
 })
-Runtime.UI.StatsSec:Dropdown({
-    Title = "Stat Priority",
-    Values = { "Strength", "Defense", "Agility", "Intelligence", "Output", "Barrier", "Reserves", "Balanced" },
-    Value = "Strength",
-    Multi = false,
+Runtime.registerDropdown(Runtime.UI.StatsSec:Dropdown({
+    Title = "Selection",
+    Values = { "Strength", "Defense", "Agility", "Intelligence", "Output", "Barrier", "Reserves" },
+    Value = Config.SelectedStats,
+    Multi = true,
+    AllowNone = true,
     Callback = function(v)
-        Config.AutoStatTarget = v
+        Config.SelectedStats = Runtime.normalizeSelection(v, { "Strength" })
     end,
-})
-Runtime.UI.StatsSec:Dropdown({
-    Title = "Amount Per Tick",
-    Values = { "1", "10" },
-    Value = "1",
-    Multi = false,
-    Callback = function(v)
-        Config.AutoStatAmount = tonumber(v) or 1
-    end,
-})
+}))
 
-MiscTab:Divider()
+Runtime.UI.MiscTab:Divider()
 
-Runtime.UI.TeleportSec = MiscTab:Section({ Title = "Map & Location Teleport", Opened = true })
+Runtime.UI.TeleportSec = Runtime.UI.MiscTab:Section({ Title = "Location Teleport", Opened = true })
 do
     local tpLabels = Runtime.buildTeleportCatalog()
     Config.TeleportTarget = tpLabels[1] or ""
 
-    Runtime.UI.TeleportSec:Dropdown({
-        Title = "Location Category",
+    Runtime.registerDropdown(Runtime.UI.TeleportSec:Dropdown({
+        Title = "Map Location",
         Values = { "All Locations", "Key Places & Shrines", "Bosses", "Raids", "Shops & Services", "Regions / Districts", "NPCs & Boards" },
         Value = "All Locations",
         Multi = false,
@@ -4337,22 +4546,25 @@ do
                 elseif dd.SetValues then
                     pcall(function() dd:SetValues(refreshed) end)
                 end
+                task.defer(function()
+                    Runtime.patchRegisteredDropdown(dd)
+                end)
             end
         end,
-    })
+    }))
 
-    Runtime.UI.TpDropdown = Runtime.UI.TeleportSec:Dropdown({
-        Title = "Destination",
+    Runtime.UI.TpDropdown = Runtime.registerDropdown(Runtime.UI.TeleportSec:Dropdown({
+        Title = "Location",
         Values = tpLabels,
         Value = Config.TeleportTarget,
         Multi = false,
         Callback = function(v)
             Config.TeleportTarget = v
         end,
-    })
+    }))
 
     Runtime.UI.TeleportSec:Button({
-        Title = "Teleport to Selected Location",
+        Title = "Teleport Location",
         Icon = "map-pin",
         Callback = function()
             local pos = Runtime.Teleport.ByLabel[Config.TeleportTarget]
@@ -4363,7 +4575,7 @@ do
     })
 
     Runtime.UI.TeleportSec:Button({
-        Title = "Refresh Location List",
+        Title = "Refresh",
         Icon = "refresh-cw",
         Callback = function()
             local refreshed = Runtime.buildTeleportCatalog()
@@ -4377,22 +4589,25 @@ do
                 elseif dd.SetValues then
                     pcall(function() dd:SetValues(refreshed) end)
                 end
+                task.defer(function()
+                    Runtime.patchRegisteredDropdown(dd)
+                end)
             end
         end,
     })
 end
 
-MiscTab:Divider()
+Runtime.UI.MiscTab:Divider()
 
-local SystemSec = MiscTab:Section({ Title = "System", Opened = true })
-SystemSec:Toggle({
+Runtime.UI.SystemSec = Runtime.UI.MiscTab:Section({ Title = "System", Opened = true })
+Runtime.UI.SystemSec:Toggle({
     Title = "Anti-AFK",
     Value = true,
     Callback = function(v)
         Config.AntiAFK = v
     end,
 })
-SystemSec:Keybind({
+Runtime.UI.SystemSec:Keybind({
     Title = "Menu Toggle Keybind",
     Value = Enum.KeyCode.RightShift,
     Callback = function(key)
@@ -4405,29 +4620,7 @@ SystemSec:Keybind({
         end)
     end,
 })
-SystemSec:Button({
-    Title = "TP to Nearest Shrine",
-    Icon = "sparkles",
-    Callback = function()
-        local char, hrp = getMyChar()
-        if not char then return end
-        local best, bestD = nil, math.huge
-        for _, obj in ipairs(CollectionService:GetTagged("Shrine")) do
-            local r = getEntityRoot(obj)
-            if r then
-                local d = (r.Position - hrp.Position).Magnitude
-                if d < bestD then
-                    bestD = d
-                    best = r
-                end
-            end
-        end
-        if best then
-            Runtime.teleportToPosition(best.Position)
-        end
-    end,
-})
-SystemSec:Button({
+Runtime.UI.SystemSec:Button({
     Title = "Rejoin Server",
     Icon = "rotate-ccw",
     Callback = function()
@@ -4436,7 +4629,7 @@ SystemSec:Button({
         end)
     end,
 })
-SystemSec:Button({
+Runtime.UI.SystemSec:Button({
     Title = "Unload ZeroSnow",
     Icon = "power",
     Callback = function()
