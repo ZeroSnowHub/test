@@ -215,54 +215,6 @@ local Factions = TitanFolder and safeReq(TitanFolder:FindFirstChild("Factions"))
 local SafeZone = TitanFolder and safeReq(TitanFolder:FindFirstChild("SafeZone"))
 local MissionMarkers = VisualsFolder and safeReq(VisualsFolder:FindFirstChild("MissionMarkers"))
 
-local CombatIndicatorMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Indicator")
-local CombatFeintMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Feint")
-local CombatSwingMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Swing")
-local CombatParryMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Parry")
-local CombatGuardFXMod = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("GuardFX")
-
-local BowTargetMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Bow") and WeaponsReplicatorFolder.Bow:FindFirstChild("Target")
-local BowArrowMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Bow") and WeaponsReplicatorFolder.Bow:FindFirstChild("Arrow")
-local GlockTargetMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Glock") and WeaponsReplicatorFolder.Glock:FindFirstChild("Target")
-local GlockShotMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Glock") and WeaponsReplicatorFolder.Glock:FindFirstChild("Shot")
-local DualPistolsShotMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("DualPistols") and WeaponsReplicatorFolder.DualPistols:FindFirstChild("Shot")
-local RunAttackMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("RunAttack")
-local ThrownToolMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("ThrownTool")
-local RapierHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Rapier") and WeaponsReplicatorFolder.Rapier:FindFirstChild("Heavy")
-local RapierBarrageMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Rapier") and WeaponsReplicatorFolder.Rapier:FindFirstChild("Barrage")
-local RapierThrustMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Rapier") and WeaponsReplicatorFolder.Rapier:FindFirstChild("Thrust")
-local KatanaHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Katana") and WeaponsReplicatorFolder.Katana:FindFirstChild("Heavy")
-local TantoHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Tanto") and WeaponsReplicatorFolder.Tanto:FindFirstChild("Heavy")
-local AxeHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Axe") and WeaponsReplicatorFolder.Axe:FindFirstChild("Heavy")
-local PlayfulCloudHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("PlayfulCloud") and WeaponsReplicatorFolder.PlayfulCloud:FindFirstChild("Heavy")
-local PlayfulCloudSwingMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("PlayfulCloud") and WeaponsReplicatorFolder.PlayfulCloud:FindFirstChild("Swing")
-local SplitSoulHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("SplitSoul") and WeaponsReplicatorFolder.SplitSoul:FindFirstChild("Heavy")
-local ThousandMilesHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("ThousandMiles") and WeaponsReplicatorFolder.ThousandMiles:FindFirstChild("Heavy")
-local ThousandMilesSwingMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("ThousandMiles") and WeaponsReplicatorFolder.ThousandMiles:FindFirstChild("Swing")
-local KamutokeHeavyMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Kamutoke") and WeaponsReplicatorFolder.Kamutoke:FindFirstChild("Heavy")
-local FistCritMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Fist") and WeaponsReplicatorFolder.Fist:FindFirstChild("FistCritical")
-local FeralCritMod = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Feral") and WeaponsReplicatorFolder.Feral:FindFirstChild("FistCritical")
-
-local BossMahoragaMod = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Mahoraga")
-local BossOgiMod = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Ogi")
-local BossTojiMod = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Toji")
-
-local GeneralRushMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("General") and AbilitiesReplicatorFolder.General:FindFirstChild("Rush")
-local KatanaBattoMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Katana") and AbilitiesReplicatorFolder.Katana:FindFirstChild("BattoDraw")
-local ShrineDismantleMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Shrine") and AbilitiesReplicatorFolder.Shrine:FindFirstChild("Dismantle")
-local ShrineWebDismantleMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Shrine") and AbilitiesReplicatorFolder.Shrine:FindFirstChild("WebDismantle")
-local ShrineCleaveMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Shrine") and AbilitiesReplicatorFolder.Shrine:FindFirstChild("Cleave")
-local DisasterFireBlastMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Disaster Flames") and AbilitiesReplicatorFolder["Disaster Flames"]:FindFirstChild("FireBlast")
-local DischargeBlastMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Cursed Energy Discharge") and AbilitiesReplicatorFolder["Cursed Energy Discharge"]:FindFirstChild("Discharge")
-local PiercingBloodMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Blood Manipulation") and AbilitiesReplicatorFolder["Blood Manipulation"]:FindFirstChild("PiercingBlood")
-local ReversalRedMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Limitless") and AbilitiesReplicatorFolder.Limitless:FindFirstChild("ReversalRed")
-local LapseBlueMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Limitless") and AbilitiesReplicatorFolder.Limitless:FindFirstChild("LapseBlue")
-local HollowPurpleMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Limitless") and AbilitiesReplicatorFolder.Limitless:FindFirstChild("HollowPurple")
-local AngelMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Technique Extinguishment") and AbilitiesReplicatorFolder["Technique Extinguishment"]:FindFirstChild("Angel")
-local DivergentFistMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Strength") and AbilitiesReplicatorFolder.Strength:FindFirstChild("DivergentFist")
-local FrameRushMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Projection Sorcery") and AbilitiesReplicatorFolder["Projection Sorcery"]:FindFirstChild("FrameRush")
-local PureLoveMod = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Rika") and AbilitiesReplicatorFolder.Rika:FindFirstChild("PureLove")
-
 local TenShadowsRepFolder = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Ten Shadows")
 
 local PhoneRemote = RemotesFolder and RemotesFolder:FindFirstChild("Phone")
@@ -272,6 +224,54 @@ local CurseFeastRemote = RemotesFolder and RemotesFolder:FindFirstChild("CurseFe
 
 local Runtime = {
     Visuals = {
+        CombatIndicator = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Indicator"),
+        CombatFeint = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Feint"),
+        CombatSwing = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Swing"),
+        CombatParry = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("Parry"),
+        CombatGuardFX = ReplicatorCombatFolder and ReplicatorCombatFolder:FindFirstChild("GuardFX"),
+
+        BowTarget = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Bow") and WeaponsReplicatorFolder.Bow:FindFirstChild("Target"),
+        BowArrow = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Bow") and WeaponsReplicatorFolder.Bow:FindFirstChild("Arrow"),
+        GlockTarget = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Glock") and WeaponsReplicatorFolder.Glock:FindFirstChild("Target"),
+        GlockShot = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Glock") and WeaponsReplicatorFolder.Glock:FindFirstChild("Shot"),
+        DualPistolsShot = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("DualPistols") and WeaponsReplicatorFolder.DualPistols:FindFirstChild("Shot"),
+        RunAttack = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("RunAttack"),
+        ThrownTool = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("ThrownTool"),
+        RapierHeavy = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Rapier") and WeaponsReplicatorFolder.Rapier:FindFirstChild("Heavy"),
+        RapierBarrage = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Rapier") and WeaponsReplicatorFolder.Rapier:FindFirstChild("Barrage"),
+        RapierThrust = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Rapier") and WeaponsReplicatorFolder.Rapier:FindFirstChild("Thrust"),
+        KatanaHeavy = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Katana") and WeaponsReplicatorFolder.Katana:FindFirstChild("Heavy"),
+        TantoHeavy = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Tanto") and WeaponsReplicatorFolder.Tanto:FindFirstChild("Heavy"),
+        AxeHeavy = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Axe") and WeaponsReplicatorFolder.Axe:FindFirstChild("Heavy"),
+        PlayfulCloudHeavy = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("PlayfulCloud") and WeaponsReplicatorFolder.PlayfulCloud:FindFirstChild("Heavy"),
+        PlayfulCloudSwing = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("PlayfulCloud") and WeaponsReplicatorFolder.PlayfulCloud:FindFirstChild("Swing"),
+        SplitSoulHeavy = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("SplitSoul") and WeaponsReplicatorFolder.SplitSoul:FindFirstChild("Heavy"),
+        ThousandMilesHeavy = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("ThousandMiles") and WeaponsReplicatorFolder.ThousandMiles:FindFirstChild("Heavy"),
+        ThousandMilesSwing = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("ThousandMiles") and WeaponsReplicatorFolder.ThousandMiles:FindFirstChild("Swing"),
+        KamutokeHeavy = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Kamutoke") and WeaponsReplicatorFolder.Kamutoke:FindFirstChild("Heavy"),
+        FistCrit = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Fist") and WeaponsReplicatorFolder.Fist:FindFirstChild("FistCritical"),
+        FeralCrit = WeaponsReplicatorFolder and WeaponsReplicatorFolder:FindFirstChild("Feral") and WeaponsReplicatorFolder.Feral:FindFirstChild("FistCritical"),
+
+        BossMahoraga = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Mahoraga"),
+        BossOgi = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Ogi"),
+        BossToji = BossesReplicatorFolder and BossesReplicatorFolder:FindFirstChild("Toji"),
+
+        GeneralRush = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("General") and AbilitiesReplicatorFolder.General:FindFirstChild("Rush"),
+        KatanaBatto = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Katana") and AbilitiesReplicatorFolder.Katana:FindFirstChild("BattoDraw"),
+        ShrineDismantle = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Shrine") and AbilitiesReplicatorFolder.Shrine:FindFirstChild("Dismantle"),
+        ShrineWebDismantle = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Shrine") and AbilitiesReplicatorFolder.Shrine:FindFirstChild("WebDismantle"),
+        ShrineCleave = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Shrine") and AbilitiesReplicatorFolder.Shrine:FindFirstChild("Cleave"),
+        DisasterFireBlast = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Disaster Flames") and AbilitiesReplicatorFolder["Disaster Flames"]:FindFirstChild("FireBlast"),
+        DischargeBlast = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Cursed Energy Discharge") and AbilitiesReplicatorFolder["Cursed Energy Discharge"]:FindFirstChild("Discharge"),
+        PiercingBlood = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Blood Manipulation") and AbilitiesReplicatorFolder["Blood Manipulation"]:FindFirstChild("PiercingBlood"),
+        ReversalRed = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Limitless") and AbilitiesReplicatorFolder.Limitless:FindFirstChild("ReversalRed"),
+        LapseBlue = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Limitless") and AbilitiesReplicatorFolder.Limitless:FindFirstChild("LapseBlue"),
+        HollowPurple = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Limitless") and AbilitiesReplicatorFolder.Limitless:FindFirstChild("HollowPurple"),
+        Angel = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Technique Extinguishment") and AbilitiesReplicatorFolder["Technique Extinguishment"]:FindFirstChild("Angel"),
+        DivergentFist = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Strength") and AbilitiesReplicatorFolder.Strength:FindFirstChild("DivergentFist"),
+        FrameRush = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Projection Sorcery") and AbilitiesReplicatorFolder["Projection Sorcery"]:FindFirstChild("FrameRush"),
+        PureLove = AbilitiesReplicatorFolder and AbilitiesReplicatorFolder:FindFirstChild("Rika") and AbilitiesReplicatorFolder.Rika:FindFirstChild("PureLove"),
+
         Shadows = TenShadowsRepFolder and TenShadowsRepFolder:FindFirstChild("Shadows"),
         Nue = TenShadowsRepFolder and TenShadowsRepFolder:FindFirstChild("Nue"),
         Mahoraga = TenShadowsRepFolder and TenShadowsRepFolder:FindFirstChild("Mahoraga"),
@@ -316,12 +316,12 @@ local Runtime = {
     BlockAnimIds = {},
     GuardActiveUntil = setmetatable({}, { __mode = "k" }),
     NoFog = { Active = false, Bound = false, SavedLighting = nil, SavedAtmos = nil, SavedDOF = nil },
-    Combat = { ChargeUntil = 0, LastChargePulse = 0, LastChargeSent = false, LastChargeWindowAt = 0, LastWeaponDrawAt = 0, M1StreakCount = 0, LastM1CountedAt = 0, ActiveTarget = nil, ActiveUntil = 0, SkillCooldowns = setmetatable({}, { __mode = "k" }), Evading = false, EvadeBasePos = nil, ReturnCF = nil },
+    Combat = { ChargeUntil = 0, LastChargePulse = 0, LastChargeSent = false, LastChargeWindowAt = 0, LastWeaponDrawAt = 0, M1StreakCount = 0, LastM1CountedAt = 0, ActiveTarget = nil, ActiveUntil = 0, LastThreatCheckAt = 0, LastThreatTarget = nil, LastThreatSide = 0, SkillCooldowns = setmetatable({}, { __mode = "k" }), Evading = false, EvadeBasePos = nil, ReturnCF = nil },
     Clash = { BusyUntil = 0, Seq = 0, Pendings = {}, Sent = {} },
     Settings = { Ready = false, SavePending = false, File = "ZeroSnow/settings.json", FallbackFile = "zerosnow_settings.json" },
     Farm = { Options = { "All Hostiles", "All Curses", "Curse Users & NPCs", "Bosses" }, LastOptSig = "" },
     Loot = { Items = {}, Options = {}, AutoBelongUntil = 0 },
-    Raid = { Lobby = nil, EndedAt = nil, LastActionAt = 0, LastLeaveAt = 0, PatIdx = 1 },
+    Raid = { Lobby = nil, EndedAt = nil, LastActionAt = 0, LastLeaveAt = 0, PatIdx = 1, ArenaRef = nil, Actors = setmetatable({}, { __mode = "k" }) },
     Boss = { LastPromptAt = 0, StatusText = "" },
     Contract = { State = "off", Target = nil, UserId = nil, Pos = nil, LastActionAt = 0 },
     Bounty = { LastActionAt = 0, ActiveTargetName = nil },
@@ -1195,6 +1195,75 @@ local function moveToCFrame(hrp, targetCF)
     hrp.AssemblyAngularVelocity = Vector3.zero
 end
 
+local function getEntitiesFolder()
+    local world = Workspace:FindFirstChild("World")
+    return world and world:FindFirstChild("Entities")
+end
+
+local function getEntityAnimator(model)
+    if not model or not model.Parent then return nil end
+    local hum = model:FindFirstChildOfClass("Humanoid")
+    local anim = hum and hum:FindFirstChildOfClass("Animator")
+    if anim then return anim end
+    local ac = model:FindFirstChildOfClass("AnimationController")
+    anim = ac and ac:FindFirstChildOfClass("Animator")
+    if anim then return anim end
+    return model:FindFirstChildWhichIsA("Animator", true)
+end
+
+local function registerRaidArenaModel(m)
+    if m and m:IsA("Model") and m.Parent and (m:FindFirstChildOfClass("Humanoid") or m:FindFirstChildOfClass("AnimationController")) then
+        Runtime.Raid.Actors[m] = true
+    end
+end
+
+local function syncRaidArenaActors()
+    local arena = Workspace:FindFirstChild("RaidArena")
+    if not arena then
+        if Runtime.Raid.ArenaRef ~= nil then
+            Runtime.Raid.ArenaRef = nil
+            table.clear(Runtime.Raid.Actors)
+        end
+        return nil
+    end
+    if Runtime.Raid.ArenaRef ~= arena then
+        Runtime.Raid.ArenaRef = arena
+        table.clear(Runtime.Raid.Actors)
+        for _, child in ipairs(arena:GetChildren()) do
+            if child:IsA("Model") then
+                registerRaidArenaModel(child)
+            elseif child:IsA("Folder") then
+                for _, sub in ipairs(child:GetChildren()) do
+                    if sub:IsA("Model") then
+                        registerRaidArenaModel(sub)
+                    end
+                end
+            end
+        end
+        trackConn(arena.DescendantAdded:Connect(function(desc)
+            if not Running then return end
+            if desc:IsA("Humanoid") or desc:IsA("AnimationController") then
+                local m = desc.Parent
+                if m and m:IsA("Model") then
+                    Runtime.Raid.Actors[m] = true
+                end
+            elseif desc:IsA("Model") and desc.Parent == arena then
+                task.defer(function()
+                    if Running and desc.Parent then
+                        registerRaidArenaModel(desc)
+                    end
+                end)
+            end
+        end))
+    end
+    for m in pairs(Runtime.Raid.Actors) do
+        if not m or not m.Parent then
+            Runtime.Raid.Actors[m] = nil
+        end
+    end
+    return arena
+end
+
 local function getCombatCFrame(targetRoot, mode, dist, targetModel)
     local pos = targetRoot.Position
     local reqDist = tonumber(dist) or 4.4
@@ -1211,71 +1280,81 @@ local function getCombatCFrame(targetRoot, mode, dist, targetModel)
     end
     local baseCF = CFrame.lookAt(pos, pos + flatLook)
     local stickDist = math.clamp(reqDist, 3.4, 4.6)
-    local backPos = (baseCF * CFrame.new(0, 0, stickDist)).Position
 
     local tgt = targetModel or targetRoot.Parent
-    local myChar = LocalPlayer.Character
-    local threats = {}
-    local pools = {}
-    local entities = getEntitiesFolder()
-    if entities then table.insert(pools, entities:GetChildren()) end
-    local raidArena = Workspace:FindFirstChild("RaidArena")
-    if raidArena then table.insert(pools, raidArena:GetDescendants()) end
-    for _, list in ipairs(pools) do
-        for _, m in ipairs(list) do
-            if m:IsA("Model") and m ~= tgt and m ~= myChar and m.Parent and not isDeadModel(m) and not isCivilian(m) and not isAllied(myChar, m) then
-                local r = getEntityRoot(m)
-                if r then
-                    local d = (r.Position - pos).Magnitude
-                    if d <= 24 then
-                        local activeAtk = PendingParry[m] ~= nil or (m:GetAttribute("InCombat") == true)
-                        if not activeAtk then
-                            local anim = getEntityAnimator(m)
-                            if anim then
-                                for _, tr in ipairs(anim:GetPlayingAnimationTracks()) do
-                                    if tr.IsPlaying and tr.Animation and not NON_ATTACK_ANIMS[tr.Animation.Name] then
-                                        activeAtk = true
-                                        break
-                                    end
+    local now = os.clock()
+    local cState = Runtime.Combat
+    local chosenSide = cState.LastThreatSide or 0
+
+    if cState.LastThreatTarget ~= tgt or (now - (cState.LastThreatCheckAt or 0)) >= 0.035 then
+        cState.LastThreatTarget = tgt
+        cState.LastThreatCheckAt = now
+        chosenSide = 0
+
+        local myChar = LocalPlayer.Character
+        local threats = {}
+        local entities = getEntitiesFolder()
+        local function considerThreatModel(m)
+            if m and m ~= tgt and m ~= myChar and m.Parent and m:IsA("Model") and not isDeadModel(m) and not isCivilian(m) and not isAllied(myChar, m) then
+                local r = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                if r and r:IsA("BasePart") and (r.Position - pos).Magnitude <= 24 then
+                    local activeAtk = PendingParry[m] ~= nil or (m:GetAttribute("InCombat") == true)
+                    if not activeAtk then
+                        local hum = m:FindFirstChildOfClass("Humanoid")
+                        local anim = hum and hum:FindFirstChildOfClass("Animator")
+                        if anim then
+                            for _, tr in ipairs(anim:GetPlayingAnimationTracks()) do
+                                if tr.IsPlaying and tr.Animation and not NON_ATTACK_ANIMS[tr.Animation.Name] then
+                                    activeAtk = true
+                                    break
                                 end
                             end
                         end
-                        table.insert(threats, { pos = r.Position, look = r.CFrame.LookVector, active = activeAtk })
+                    end
+                    table.insert(threats, { pos = r.Position, look = r.CFrame.LookVector, active = activeAtk })
+                end
+            end
+        end
+
+        if entities then
+            for _, m in ipairs(entities:GetChildren()) do
+                considerThreatModel(m)
+            end
+        end
+        syncRaidArenaActors()
+        for m in pairs(Runtime.Raid.Actors) do
+            considerThreatModel(m)
+        end
+
+        if #threats > 0 then
+            local sideOffsets = { 0, -1.45, 1.45 }
+            local bestRisk = math.huge
+            for idx, offX in ipairs(sideOffsets) do
+                local zDist = idx == 1 and stickDist or (stickDist * 0.92)
+                local cand = (baseCF * CFrame.new(offX, 0, zDist)).Position
+                local risk = (idx == 1) and 0 or 0.35
+                for _, th in ipairs(threats) do
+                    local delta = cand - th.pos
+                    local d = delta.Magnitude
+                    if d < 18 then
+                        local weight = th.active and 2.8 or 1.0
+                        risk = risk + (18 - d) * weight
+                        if d > 0.2 and th.look:Dot(delta / d) > 0.35 then
+                            risk = risk + 4.8 * weight
+                        end
                     end
                 end
-            end
-        end
-    end
-
-    if #threats == 0 then
-        return CFrame.lookAt(backPos, pos)
-    end
-
-    local candidates = {
-        backPos,
-        (baseCF * CFrame.new(-1.45, 0, stickDist * 0.92)).Position,
-        (baseCF * CFrame.new(1.45, 0, stickDist * 0.92)).Position,
-    }
-    local bestPos = candidates[1]
-    local bestRisk = math.huge
-    for idx, cand in ipairs(candidates) do
-        local risk = (idx == 1) and 0 or 0.35
-        for _, th in ipairs(threats) do
-            local delta = cand - th.pos
-            local d = delta.Magnitude
-            if d < 18 then
-                local weight = th.active and 2.8 or 1.0
-                risk = risk + (18 - d) * weight
-                if d > 0.2 and th.look:Dot(delta / d) > 0.35 then
-                    risk = risk + 4.8 * weight
+                if risk < bestRisk then
+                    bestRisk = risk
+                    chosenSide = offX
                 end
             end
         end
-        if risk < bestRisk then
-            bestRisk = risk
-            bestPos = cand
-        end
+        cState.LastThreatSide = chosenSide
     end
+
+    local finalZ = (chosenSide == 0) and stickDist or (stickDist * 0.92)
+    local bestPos = (baseCF * CFrame.new(chosenSide, 0, finalZ)).Position
     return CFrame.lookAt(bestPos, pos)
 end
 
@@ -1287,11 +1366,6 @@ local function isRangedWeapon()
         return WeaponStats.K.Ranged[w] == true
     end
     return w == "Bow" or w == "Glock" or w == "DualPistols"
-end
-
-local function getEntitiesFolder()
-    local world = Workspace:FindFirstChild("World")
-    return world and world:FindFirstChild("Entities")
 end
 
 local function getNearestHostile(maxDist, includePlayers, filterMode)
@@ -1315,17 +1389,15 @@ local function getNearestHostile(maxDist, includePlayers, filterMode)
         end
     end
 
-    local raidArena = Workspace:FindFirstChild("RaidArena")
-    if raidArena then
-        for _, model in ipairs(raidArena:GetDescendants()) do
-            if model:IsA("Model") and isHostileTarget(char, model, false, filterMode) then
-                local tRoot = getEntityRoot(model)
-                if tRoot then
-                    local d = (tRoot.Position - hrp.Position).Magnitude
-                    if d < bestDist then
-                        bestDist = d
-                        bestModel = model
-                    end
+    syncRaidArenaActors()
+    for model in pairs(Runtime.Raid.Actors) do
+        if model.Parent and isHostileTarget(char, model, false, filterMode) then
+            local tRoot = getEntityRoot(model)
+            if tRoot then
+                local d = (tRoot.Position - hrp.Position).Magnitude
+                if d < bestDist then
+                    bestDist = d
+                    bestModel = model
                 end
             end
         end
@@ -1388,17 +1460,6 @@ end
 local function getMyBehavior()
     local ent = EntityReplicator and EntityReplicator.Entity
     return ent and ent.Behavior or nil
-end
-
-local function getEntityAnimator(model)
-    if not model or not model.Parent then return nil end
-    local hum = model:FindFirstChildOfClass("Humanoid")
-    local anim = hum and hum:FindFirstChildOfClass("Animator")
-    if anim then return anim end
-    local ac = model:FindFirstChildOfClass("AnimationController")
-    anim = ac and ac:FindFirstChildOfClass("Animator")
-    if anim then return anim end
-    return model:FindFirstChildWhichIsA("Animator", true)
 end
 
 local function releaseParryBlock(tokenMatch)
@@ -1783,8 +1844,9 @@ if VisualPacket and VisualPacket.OnClientEvent then
 
         local visual = packet.Visual
         local props = packet.Props
+        local V = Runtime.Visuals
 
-        if CombatGuardFXMod and visual == CombatGuardFXMod then
+        if V.CombatGuardFX and visual == V.CombatGuardFX then
             local targetChar = props.Character
             if typeof(targetChar) == "Instance" and targetChar ~= myChar then
                 if props.Index == "Line" or props.Index == "Hard" or props.Index == "Unbroken" or props.Index == "Still" then
@@ -1812,7 +1874,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
 
         if not Config.AutoParry then
             return
-        elseif CombatParryMod and visual == CombatParryMod then
+        elseif V.CombatParry and visual == V.CombatParry then
             if props.Character == myChar then
                 LastParryAt = 0
                 if getEarliestParryDelay() > 0.07 then
@@ -1829,13 +1891,13 @@ if VisualPacket and VisualPacket.OnClientEvent then
         local attacker = props.Character or props.Attacker
         if typeof(attacker) ~= "Instance" or not attacker:IsA("Model") then return end
 
-        if CombatFeintMod and visual == CombatFeintMod then
+        if V.CombatFeint and visual == V.CombatFeint then
             FeintStamp[attacker] = os.clock()
             cancelPendingParryForAttacker(attacker)
             return
         end
 
-        if (BowTargetMod and visual == BowTargetMod) or (GlockTargetMod and visual == GlockTargetMod) then
+        if (V.BowTarget and visual == V.BowTarget) or (V.GlockTarget and visual == V.GlockTarget) then
             if props.Victim == myChar and not props.Cancel then
                 local waitTime = tonumber(props.Time) or 0.35
                 enqueueParry(attacker, attacker, waitTime, props.Heavy == true or props.Power == true, {
@@ -1846,7 +1908,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if (GlockShotMod and visual == GlockShotMod) or (DualPistolsShotMod and visual == DualPistolsShotMod) then
+        if (V.GlockShot and visual == V.GlockShot) or (V.DualPistolsShot and visual == V.DualPistolsShot) then
             if isShotPointedAtMe(attacker, myRoot, props.To) then
                 enqueueParry("Shot_" .. tostring(attacker), attacker, 0.01, props.Heavy == true, {
                     isProjectile = true,
@@ -1855,7 +1917,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if BowArrowMod and visual == BowArrowMod then
+        if V.BowArrow and visual == V.BowArrow then
             local origin = props.Origin or props.From
             local dir = props.Direction or (typeof(props.To) == "Vector3" and typeof(origin) == "Vector3" and (props.To - origin) or nil)
             if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" and dir.Magnitude > 0.05 then
@@ -1877,7 +1939,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if ThrownToolMod and visual == ThrownToolMod then
+        if V.ThrownTool and visual == V.ThrownTool then
             local origin = props.Origin or props.From
             local dir = props.Direction or (typeof(props.To) == "Vector3" and typeof(origin) == "Vector3" and (props.To - origin) or nil)
             if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" and dir.Magnitude > 0.05 then
@@ -1898,14 +1960,14 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if (RunAttackMod and visual == RunAttackMod) or (GeneralRushMod and visual == GeneralRushMod and props.Index == "Go") or (FrameRushMod and visual == FrameRushMod) then
+        if (V.RunAttack and visual == V.RunAttack) or (V.GeneralRush and visual == V.GeneralRush and props.Index == "Go") or (V.FrameRush and visual == V.FrameRush) then
             if isThreatToMe(attacker, myRoot, props.Face or props.Victim) then
                 enqueueParry(attacker, attacker, 0.20, false)
             end
             return
         end
 
-        if KatanaBattoMod and visual == KatanaBattoMod then
+        if V.KatanaBatto and visual == V.KatanaBatto then
             if props.Index == "Set" or props.Index == "Draw" then
                 if isThreatToMe(attacker, myRoot, props.Victim) then
                     enqueueParry(attacker, attacker, props.Index == "Set" and 0.20 or 0.04, true)
@@ -1914,7 +1976,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if ShrineCleaveMod and visual == ShrineCleaveMod then
+        if V.ShrineCleave and visual == V.ShrineCleave then
             if props.Index == "Blitz" or props.Index == "Begin" then
                 if isThreatToMe(attacker, myRoot, props.Victim) then
                     local t = tonumber(props.Time) or 0.16
@@ -1924,7 +1986,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if ShrineWebDismantleMod and visual == ShrineWebDismantleMod then
+        if V.ShrineWebDismantle and visual == V.ShrineWebDismantle then
             if typeof(props.Center) == "Vector3" and typeof(props.Direction) == "Vector3" then
                 local speed = tonumber(props.Speed) or 175
                 local threat, rayDist = isThreatToMe(attacker, myRoot, nil, props.Center, props.Direction, 18, 120)
@@ -1941,29 +2003,29 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if RapierBarrageMod and visual == RapierBarrageMod then
+        if V.RapierBarrage and visual == V.RapierBarrage then
             if isThreatToMe(attacker, myRoot, props.Victim) then
                 enqueueParry(attacker, attacker, 0.28, false, { multiHit = true })
             end
             return
         end
 
-        if (RapierHeavyMod and visual == RapierHeavyMod)
-            or (RapierThrustMod and visual == RapierThrustMod)
-            or (KatanaHeavyMod and visual == KatanaHeavyMod)
-            or (TantoHeavyMod and visual == TantoHeavyMod)
-            or (AxeHeavyMod and visual == AxeHeavyMod)
-            or (PlayfulCloudHeavyMod and visual == PlayfulCloudHeavyMod)
-            or (PlayfulCloudSwingMod and visual == PlayfulCloudSwingMod)
-            or (SplitSoulHeavyMod and visual == SplitSoulHeavyMod)
-            or (ThousandMilesHeavyMod and visual == ThousandMilesHeavyMod)
-            or (ThousandMilesSwingMod and visual == ThousandMilesSwingMod)
-            or (KamutokeHeavyMod and visual == KamutokeHeavyMod)
-            or (FistCritMod and visual == FistCritMod)
-            or (FeralCritMod and visual == FeralCritMod)
-            or (DivergentFistMod and visual == DivergentFistMod)
-            or (LapseBlueMod and visual == LapseBlueMod)
-            or (AngelMod and visual == AngelMod)
+        if (V.RapierHeavy and visual == V.RapierHeavy)
+            or (V.RapierThrust and visual == V.RapierThrust)
+            or (V.KatanaHeavy and visual == V.KatanaHeavy)
+            or (V.TantoHeavy and visual == V.TantoHeavy)
+            or (V.AxeHeavy and visual == V.AxeHeavy)
+            or (V.PlayfulCloudHeavy and visual == V.PlayfulCloudHeavy)
+            or (V.PlayfulCloudSwing and visual == V.PlayfulCloudSwing)
+            or (V.SplitSoulHeavy and visual == V.SplitSoulHeavy)
+            or (V.ThousandMilesHeavy and visual == V.ThousandMilesHeavy)
+            or (V.ThousandMilesSwing and visual == V.ThousandMilesSwing)
+            or (V.KamutokeHeavy and visual == V.KamutokeHeavy)
+            or (V.FistCrit and visual == V.FistCrit)
+            or (V.FeralCrit and visual == V.FeralCrit)
+            or (V.DivergentFist and visual == V.DivergentFist)
+            or (V.LapseBlue and visual == V.LapseBlue)
+            or (V.Angel and visual == V.Angel)
         then
             if isThreatToMe(attacker, myRoot, props.Victim) then
                 local hitDelay, activeTrack, rawHit, isMulti = resolveActiveTrackTiming(attacker, 0.24)
@@ -1976,7 +2038,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if HollowPurpleMod and visual == HollowPurpleMod then
+        if V.HollowPurple and visual == V.HollowPurple then
             local origin = props.Origin
             local dir = props.Direction
             if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" then
@@ -1996,7 +2058,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if PureLoveMod and visual == PureLoveMod then
+        if V.PureLove and visual == V.PureLove then
             local origin = props.Origin
             local dir = props.Direction
             if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" and dir.Magnitude > 0.05 then
@@ -2020,7 +2082,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if ShrineDismantleMod and visual == ShrineDismantleMod then
+        if V.ShrineDismantle and visual == V.ShrineDismantle then
             local origin = props.Origin
             local dir = props.Direction
             local speed = tonumber(props.Speed) or 900
@@ -2043,7 +2105,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if DisasterFireBlastMod and visual == DisasterFireBlastMod then
+        if V.DisasterFireBlast and visual == V.DisasterFireBlast then
             if props.Index == 2 and typeof(props.Origin) == "Vector3" then
                 local speed = tonumber(props.Speed) or 135
                 local range = tonumber(props.Range) or 110
@@ -2063,7 +2125,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if DischargeBlastMod and visual == DischargeBlastMod then
+        if V.DischargeBlast and visual == V.DischargeBlast then
             if typeof(props.Origin) == "Vector3" and typeof(props.Direction) == "Vector3" and props.Speed then
                 local speed = tonumber(props.Speed) or 180
                 local range = tonumber(props.Range) or 160
@@ -2083,7 +2145,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if PiercingBloodMod and visual == PiercingBloodMod then
+        if V.PiercingBlood and visual == V.PiercingBlood then
             if props.Index == "Fire" and typeof(props.Origin) == "Vector3" and typeof(props.Direction) == "Vector3" then
                 local threat = isThreatToMe(attacker, myRoot, nil, props.Origin, props.Direction, 14, 240)
                 if threat then
@@ -2095,7 +2157,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if ReversalRedMod and visual == ReversalRedMod then
+        if V.ReversalRed and visual == V.ReversalRed then
             local origin = props.Origin
             local dir = props.Direction
             if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" then
@@ -2116,7 +2178,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if BossMahoragaMod and visual == BossMahoragaMod then
+        if V.BossMahoraga and visual == V.BossMahoraga then
             local idx = props.Index
             if idx == "Slash" or idx == "Draw" then
                 local threat = isThreatToMe(attacker, myRoot, props.Victim)
@@ -2128,7 +2190,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if BossOgiMod and visual == BossOgiMod then
+        if V.BossOgi and visual == V.BossOgi then
             local idx = props.Index
             if idx == "Extend" and typeof(props.Origin) == "Vector3" and typeof(props.Direction) == "Vector3" then
                 local speed = tonumber(props.Speed) or 75
@@ -2181,7 +2243,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if BossTojiMod and visual == BossTojiMod then
+        if V.BossToji and visual == V.BossToji then
             local idx = props.Index
             if idx == "Stab" or idx == "Phase" or idx == "Vanish" then
                 local threat = isThreatToMe(attacker, myRoot, props.Victim)
@@ -2192,7 +2254,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
             return
         end
 
-        if CombatIndicatorMod and visual == CombatIndicatorMod then
+        if V.CombatIndicator and visual == V.CombatIndicator then
             local threat = isThreatToMe(attacker, myRoot, props.Victim)
             if not threat then return end
 
@@ -2219,7 +2281,7 @@ if VisualPacket and VisualPacket.OnClientEvent then
                     end
                 end)
             end
-        elseif CombatSwingMod and visual == CombatSwingMod then
+        elseif V.CombatSwing and visual == V.CombatSwing then
             local threat = isThreatToMe(attacker, myRoot, props.Victim)
             if not threat then return end
             local now = os.clock()
@@ -2424,27 +2486,14 @@ local function syncAllAnimHooks()
         end
     end
 
-    local raidArena = Workspace:FindFirstChild("RaidArena")
-    if raidArena then
-        for _, model in ipairs(raidArena:GetDescendants()) do
-            if model:IsA("Model") and (model:FindFirstChildOfClass("Humanoid") or model:FindFirstChildOfClass("AnimationController")) and not isOwnOrOwnSummon(char, model) and not isDeadModel(model) and not isCivilian(model) then
-                attachEntityAnimator(model)
-            end
+    local raidArena = syncRaidArenaActors()
+    for model in pairs(Runtime.Raid.Actors) do
+        if model.Parent and not isOwnOrOwnSummon(char, model) and not isDeadModel(model) and not isCivilian(model) then
+            attachEntityAnimator(model)
         end
-        if ParryState.RaidArenaRef ~= raidArena then
-            ParryState.RaidArenaRef = raidArena
-            table.insert(ParryWatcherConns, raidArena.DescendantAdded:Connect(function(desc)
-                if not Running or not Config.AutoParry then return end
-                if desc:IsA("Model") or desc:IsA("Animator") then
-                    task.defer(function()
-                        local m = desc:IsA("Model") and desc or desc:FindFirstAncestorOfClass("Model")
-                        if Running and Config.AutoParry and m and m.Parent and (m:FindFirstChildOfClass("Humanoid") or m:FindFirstChildOfClass("AnimationController")) and not isOwnOrOwnSummon(LocalPlayer.Character, m) and not isCivilian(m) then
-                            attachEntityAnimator(m)
-                        end
-                    end)
-                end
-            end))
-        end
+    end
+    if raidArena and ParryState.RaidArenaRef ~= raidArena then
+        ParryState.RaidArenaRef = raidArena
     end
 
     if not ParryState.PlayersWatched then
@@ -3025,14 +3074,12 @@ function ParryState.scanActiveTracks(now, hrp, myChar)
             end
         end
     end
-    local raidArena = Workspace:FindFirstChild("RaidArena")
-    if raidArena then
-        for _, m in ipairs(raidArena:GetDescendants()) do
-            if m:IsA("Model") and not EnemyAnimConns[m] and m ~= myChar and not isDeadModel(m) and not isCivilian(m) and not isOwnOrOwnSummon(myChar, m) then
-                local r = getEntityRoot(m)
-                if r and (r.Position - hrp.Position).Magnitude <= 36 then
-                    attachEntityAnimator(m)
-                end
+    syncRaidArenaActors()
+    for m in pairs(Runtime.Raid.Actors) do
+        if not EnemyAnimConns[m] and m ~= myChar and not isDeadModel(m) and not isCivilian(m) and not isOwnOrOwnSummon(myChar, m) then
+            local r = getEntityRoot(m)
+            if r and (r.Position - hrp.Position).Magnitude <= 36 then
+                attachEntityAnimator(m)
             end
         end
     end
@@ -4622,16 +4669,18 @@ function Runtime.isRaidFinished()
         return true
     end
     local raidLive = ReplicatedStorage:FindFirstChild("RaidLive")
-    if raidLive then
-        local st = raidLive:GetAttribute("State")
-        if st == "won" or st == "lost" or st == "closing" then
-            return true
-        end
+    local st = raidLive and raidLive:GetAttribute("State")
+    if st == "won" or st == "lost" or st == "closing" then
+        return true
+    end
+    if raidLive and (st == "wave" or st == "intro" or st == "rest") then
+        return false
     end
     local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
     local hud = pg and pg:FindFirstChild("RaidHUD")
     if hud and hud.Enabled ~= false then
-        if hud:FindFirstChild("Result", true) or hud:FindFirstChild("ResultStrip", true) then
+        local res = hud:FindFirstChild("Result", true) or hud:FindFirstChild("ResultStrip", true)
+        if res and (not res:IsA("GuiObject") or res.Visible) then
             return true
         end
     end
@@ -5773,20 +5822,22 @@ trackThread(task.spawn(function()
                 end
 
                 if not handled and Config.AutoFarmHostiles then
-                    local enemy = getNearestHostile(math.huge, false, Config.SelectedFarmMob)
-                    if enemy then
-                        local eRoot = getEntityRoot(enemy)
-                        if eRoot and not isInSafeZone(eRoot.Position) then
-                            local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance, enemy)
-                            moveToCFrame(hrp, cf)
-                            performAttackCycle(enemy)
+                    pcall(function()
+                        local enemy = getNearestHostile(math.huge, false, Config.SelectedFarmMob)
+                        if enemy then
+                            local eRoot = getEntityRoot(enemy)
+                            if eRoot and not isInSafeZone(eRoot.Position) then
+                                local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance, enemy)
+                                moveToCFrame(hrp, cf)
+                                performAttackCycle(enemy)
+                            end
+                        elseif Config.FarmPatrol then
+                            Runtime.Combat.ActiveTarget = nil
+                            Runtime.stepPatrol(hrp)
+                        else
+                            Runtime.Combat.ActiveTarget = nil
                         end
-                    elseif Config.FarmPatrol then
-                        Runtime.Combat.ActiveTarget = nil
-                        Runtime.stepPatrol(hrp)
-                    else
-                        Runtime.Combat.ActiveTarget = nil
-                    end
+                    end)
                 end
             end
         end
