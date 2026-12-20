@@ -1,4 +1,3 @@
--- v1
 local _env = (type(getgenv) == "function" and getgenv()) or _G
 if _env.ZeroSnowUnload then
     pcall(_env.ZeroSnowUnload)
@@ -6274,63 +6273,6 @@ Runtime.UI.JobSec:Toggle({
     end,
 })
 
-Runtime.UI.GradeSec = Runtime.UI.FarmTab:Section({ Title = "Grade", Opened = true })
-Runtime.UI.SorcererGradeToggle = Runtime.UI.GradeSec:Toggle({
-    Title = "Jujutsu Sorcerer",
-    Value = Config.AutoGradeSorcerer,
-    Callback = function(v)
-        Config.AutoGradeSorcerer = v
-        if v and Config.AutoGradeKiller then
-            Config.AutoGradeKiller = false
-            if Runtime.UI.KillerGradeToggle and Runtime.UI.KillerGradeToggle.Set then
-                pcall(function() Runtime.UI.KillerGradeToggle:Set(false) end)
-            end
-        end
-        syncChargeOnAutomationOff()
-        Runtime.saveConfig()
-    end,
-})
-Runtime.UI.KillerGradeToggle = Runtime.UI.GradeSec:Toggle({
-    Title = "Killer Sorcerer",
-    Value = Config.AutoGradeKiller,
-    Callback = function(v)
-        Config.AutoGradeKiller = v
-        if v and Config.AutoGradeSorcerer then
-            Config.AutoGradeSorcerer = false
-            if Runtime.UI.SorcererGradeToggle and Runtime.UI.SorcererGradeToggle.Set then
-                pcall(function() Runtime.UI.SorcererGradeToggle:Set(false) end)
-            end
-        end
-        syncChargeOnAutomationOff()
-        Runtime.saveConfig()
-    end,
-})
-
-Runtime.UI.TenShadowSec = Runtime.UI.FarmTab:Section({ Title = "Ten Shadow", Opened = true })
-Runtime.UI.TenShadowSec:Toggle({
-    Title = "Ten Shadow",
-    Value = Config.AutoTenShadow,
-    Callback = function(v)
-        Config.AutoTenShadow = v
-        syncChargeOnAutomationOff()
-        Runtime.saveConfig()
-    end,
-})
-do
-    local tsList = { "Auto Next", "Toad", "Rabbit Escape", "Nue", "Great Serpent", "Piercing Ox", "Round Deer", "Max Elephant", "Mahoraga" }
-    Config.SelectedShikigami = Runtime.ensureValidOption(tsList, Config.SelectedShikigami, "Auto Next")
-    Runtime.registerDropdown(Runtime.UI.TenShadowSec:Dropdown({
-        Title = "Target Shikigami",
-        Values = tsList,
-        Value = Config.SelectedShikigami,
-        Multi = false,
-        Callback = function(v)
-            Config.SelectedShikigami = Runtime.pickSingleValue(v, "Auto Next")
-            Runtime.saveConfig()
-        end,
-    }))
-end
-
 Runtime.UI.FarmTab:Divider()
 
 Runtime.UI.FarmSec = Runtime.UI.FarmTab:Section({ Title = "Auto Farm", Opened = true })
@@ -6816,6 +6758,65 @@ Runtime.UI.SystemSec:Button({
         if UnloadFn then UnloadFn() end
     end,
 })
+
+Runtime.UI.MiscTab:Divider()
+
+Runtime.UI.GradeSec = Runtime.UI.MiscTab:Section({ Title = "Grade", Opened = true })
+Runtime.UI.SorcererGradeToggle = Runtime.UI.GradeSec:Toggle({
+    Title = "Jujutsu Sorcerer",
+    Value = Config.AutoGradeSorcerer,
+    Callback = function(v)
+        Config.AutoGradeSorcerer = v
+        if v and Config.AutoGradeKiller then
+            Config.AutoGradeKiller = false
+            if Runtime.UI.KillerGradeToggle and Runtime.UI.KillerGradeToggle.Set then
+                pcall(function() Runtime.UI.KillerGradeToggle:Set(false) end)
+            end
+        end
+        syncChargeOnAutomationOff()
+        Runtime.saveConfig()
+    end,
+})
+Runtime.UI.KillerGradeToggle = Runtime.UI.GradeSec:Toggle({
+    Title = "Killer Sorcerer",
+    Value = Config.AutoGradeKiller,
+    Callback = function(v)
+        Config.AutoGradeKiller = v
+        if v and Config.AutoGradeSorcerer then
+            Config.AutoGradeSorcerer = false
+            if Runtime.UI.SorcererGradeToggle and Runtime.UI.SorcererGradeToggle.Set then
+                pcall(function() Runtime.UI.SorcererGradeToggle:Set(false) end)
+            end
+        end
+        syncChargeOnAutomationOff()
+        Runtime.saveConfig()
+    end,
+})
+
+Runtime.UI.TenShadowSec = Runtime.UI.MiscTab:Section({ Title = "Ten Shadow", Opened = true })
+Runtime.UI.TenShadowSec:Toggle({
+    Title = "Ten Shadow",
+    Value = Config.AutoTenShadow,
+    Callback = function(v)
+        Config.AutoTenShadow = v
+        syncChargeOnAutomationOff()
+        Runtime.saveConfig()
+    end,
+})
+do
+    local tsList = { "Auto Next", "Toad", "Rabbit Escape", "Nue", "Great Serpent", "Piercing Ox", "Round Deer", "Max Elephant", "Mahoraga" }
+    Config.SelectedShikigami = Runtime.ensureValidOption(tsList, Config.SelectedShikigami, "Auto Next")
+    Runtime.registerDropdown(Runtime.UI.TenShadowSec:Dropdown({
+        Title = "Target Shikigami",
+        Values = tsList,
+        Value = Config.SelectedShikigami,
+        Multi = false,
+        Callback = function(v)
+            Config.SelectedShikigami = Runtime.pickSingleValue(v, "Auto Next")
+            Runtime.saveConfig()
+        end,
+    }))
+end
 
 Runtime.Settings.Ready = true
 if Config.AutoParry then
