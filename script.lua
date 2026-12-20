@@ -1,3 +1,4 @@
+-- Update v1
 local _env = (type(getgenv) == "function" and getgenv()) or _G
 if _env.ZeroSnowUnload then
     pcall(_env.ZeroSnowUnload)
@@ -279,6 +280,8 @@ local Runtime = {
         Raids = TitanFolder and safeReq(TitanFolder:FindFirstChild("Raids")),
         Items = TitanFolder and safeReq(TitanFolder:FindFirstChild("Items")),
         CurseKinds = TitanFolder and safeReq(TitanFolder:FindFirstChild("CurseKinds")),
+        SkillTree = TitanFolder and safeReq(TitanFolder:FindFirstChild("SkillTree")),
+        Zone = TitanFolder and safeReq(TitanFolder:FindFirstChild("Zone")),
     },
     Remotes = {
         InvestStat = RemotesFolder and RemotesFolder:FindFirstChild("InvestStat"),
@@ -295,7 +298,8 @@ local Runtime = {
     BlockAnimIds = {},
     GuardActiveUntil = setmetatable({}, { __mode = "k" }),
     NoFog = { Active = false, Bound = false, SavedLighting = nil, SavedAtmos = nil, SavedDOF = nil },
-    Combat = { ChargeUntil = 0, LastChargePulse = 0, LastChargeSent = false, SkillCooldowns = setmetatable({}, { __mode = "k" }) },
+    Combat = { ChargeUntil = 0, LastChargePulse = 0, LastChargeSent = false, LastChargeWindowAt = 0, LastWeaponDrawAt = 0, M1StreakCount = 0, LastM1CountedAt = 0, ActiveTarget = nil, ActiveUntil = 0, SkillCooldowns = setmetatable({}, { __mode = "k" }) },
+    Settings = { Ready = false, SavePending = false, File = "ZeroSnow/settings.json", FallbackFile = "zerosnow_settings.json" },
     Farm = { Options = { "All Hostiles", "All Curses", "Curse Users & NPCs", "Bosses" }, LastOptSig = "" },
     Loot = { Items = {}, Options = {} },
     Raid = { Lobby = nil, EndedAt = nil, LastActionAt = 0, PatIdx = 1 },
@@ -594,7 +598,100 @@ local Config = {
 
     TeleportCategory = "All Locations",
     TeleportTarget = "",
+    MenuKey = "RightShift",
 }
+
+function Runtime.writeSettingsNow()
+    if type(writefile) ~= "function" or not HttpService then return end
+    local payload = {}
+    for k, v in pairs(Config) do
+        if type(v) == "table" then
+            local arr = {}
+            for _, item in ipairs(v) do
+                if type(item) == "string" and item ~= "" then
+                    table.insert(arr, item)
+                end
+            end
+            payload[k] = arr
+        elseif type(v) == "boolean" or type(v) == "number" or type(v) == "string" then
+            payload[k] = v
+        end
+    end
+    local okEnc, encoded = pcall(function()
+        return HttpService:JSONEncode(payload)
+    end)
+    if not okEnc or type(encoded) ~= "string" then return end
+    if type(isfolder) == "function" and type(makefolder) == "function" then
+        if not isfolder("ZeroSnow") then
+            pcall(makefolder, "ZeroSnow")
+        end
+    end
+    local okW = pcall(writefile, Runtime.Settings.File, encoded)
+    if not okW then
+        pcall(writefile, Runtime.Settings.FallbackFile, encoded)
+    end
+end
+
+function Runtime.saveConfig()
+    if not Runtime.Settings.Ready then return end
+    if Runtime.Settings.SavePending then return end
+    Runtime.Settings.SavePending = true
+    task.delay(0.15, function()
+        Runtime.Settings.SavePending = false
+        if Running then
+            Runtime.writeSettingsNow()
+        end
+    end)
+end
+
+function Runtime.loadConfig()
+    if type(isfile) ~= "function" or type(readfile) ~= "function" or not HttpService then return end
+    local raw = nil
+    for _, fPath in ipairs({ Runtime.Settings.File, Runtime.Settings.FallbackFile }) do
+        local okRead, txt = pcall(function()
+            if isfile(fPath) then return readfile(fPath) end
+            return nil
+        end)
+        if okRead and type(txt) == "string" and #txt > 2 then
+            raw = txt
+            break
+        end
+    end
+    if not raw then return end
+    local okDec, decoded = pcall(function()
+        return HttpService:JSONDecode(raw)
+    end)
+    if not okDec or type(decoded) ~= "table" then return end
+    for k, defVal in pairs(Config) do
+        local saved = decoded[k]
+        if saved ~= nil then
+            if type(defVal) == "boolean" and type(saved) == "boolean" then
+                Config[k] = saved
+            elseif type(defVal) == "number" and type(saved) == "number" then
+                Config[k] = saved
+            elseif type(defVal) == "string" and type(saved) == "string" and saved ~= "" then
+                if k == "MenuKey" then
+                    if Enum.KeyCode[saved] then Config[k] = saved end
+                else
+                    Config[k] = saved
+                end
+            elseif type(defVal) == "table" and type(saved) == "table" then
+                local cleanArr = {}
+                for _, item in ipairs(saved) do
+                    if type(item) == "string" and item ~= "" then
+                        table.insert(cleanArr, item)
+                    end
+                end
+                if #cleanArr > 0 then
+                    Config[k] = cleanArr
+                end
+            end
+        end
+    end
+    Config.WalkSpeedValue = math.clamp(tonumber(Config.WalkSpeedValue) or 28, 16, 100)
+    Config.JumpPowerValue = math.clamp(tonumber(Config.JumpPowerValue) or 65, 50, 160)
+    Config.RaidGrade = math.clamp(math.floor(tonumber(Config.RaidGrade) or 1), 1, 6)
+end
 
 local function trackConn(conn)
     if conn then
@@ -866,14 +963,17 @@ local function isHostileTarget(myChar, model, allowPlayers, selectionFilter)
         or model:GetAttribute("Vengeful") ~= nil
         or model:GetAttribute("Curse") ~= nil
         or faction == "Curse"
+    local isRaidFoe = model:GetAttribute("RaidFoe") ~= nil
+        or model:GetAttribute("RaidThief") == true
     local isCurseUserOrNPC = faction == "CurseUser"
         or faction == "Ritual"
         or tonumber(model:GetAttribute("KaisenAggro")) == LocalPlayer.UserId
         or model:GetAttribute("KaisenState") == "fight"
         or model:GetAttribute("HostileNPC") ~= nil
         or CollectionService:HasTag(model, "ContractStandIn")
+        or (isRaidFoe and not isCurse)
 
-    local hostile = isBoss or isCurse or isCurseUserOrNPC
+    local hostile = isBoss or isCurse or isCurseUserOrNPC or isRaidFoe
     if not hostile and Factions and type(Factions.Hostile) == "function" then
         local ok, res = pcall(Factions.Hostile, myChar, model)
         if ok and res then hostile = true end
@@ -957,14 +1057,87 @@ local function moveToCFrame(hrp, targetCF)
     hrp.AssemblyAngularVelocity = Vector3.zero
 end
 
-local function getCombatCFrame(targetRoot, mode, dist)
+local function getCombatCFrame(targetRoot, mode, dist, targetModel)
     local pos = targetRoot.Position
-    if mode == "Above" then
+    if mode == "Above" and not Config.AutoParry then
         local camPos = pos + Vector3.new(0, dist, 0)
         return CFrame.lookAt(camPos, pos)
     end
-    local backPos = (targetRoot.CFrame * CFrame.new(0, 0, dist)).Position
-    return CFrame.lookAt(backPos, pos)
+    local look = targetRoot.CFrame.LookVector
+    local flatLook = Vector3.new(look.X, 0, look.Z)
+    if flatLook.Magnitude < 0.05 then
+        flatLook = Vector3.new(0, 0, -1)
+    else
+        flatLook = flatLook.Unit
+    end
+    local baseCF = CFrame.lookAt(pos, pos + flatLook)
+    local stickDist = Config.AutoParry and math.clamp(dist or 4.2, 3.6, 4.4) or (tonumber(dist) or 5.0)
+    local backPos = (baseCF * CFrame.new(0, 0, stickDist)).Position
+
+    if not Config.AutoParry then
+        return CFrame.lookAt(backPos, pos)
+    end
+
+    local tgt = targetModel or targetRoot.Parent
+    local myChar = LocalPlayer.Character
+    local entities = getEntitiesFolder()
+    local threats = {}
+    if entities then
+        for _, m in ipairs(entities:GetChildren()) do
+            if m ~= tgt and m ~= myChar and m.Parent and not isDeadModel(m) and not isCivilian(m) and not isAllied(myChar, m) then
+                local r = getEntityRoot(m)
+                if r then
+                    local d = (r.Position - pos).Magnitude
+                    if d <= 22 then
+                        local activeAtk = PendingParry[m] ~= nil or (m:GetAttribute("InCombat") == true)
+                        if not activeAtk then
+                            local anim = getEntityAnimator(m)
+                            if anim then
+                                for _, tr in ipairs(anim:GetPlayingAnimationTracks()) do
+                                    if tr.IsPlaying and tr.Animation and not NON_ATTACK_ANIMS[tr.Animation.Name] then
+                                        activeAtk = true
+                                        break
+                                    end
+                                end
+                            end
+                        end
+                        table.insert(threats, { pos = r.Position, look = r.CFrame.LookVector, active = activeAtk })
+                    end
+                end
+            end
+        end
+    end
+
+    if #threats == 0 then
+        return CFrame.lookAt(backPos, pos)
+    end
+
+    local candidates = {
+        backPos,
+        (baseCF * CFrame.new(-1.65, 0, stickDist * 0.90)).Position,
+        (baseCF * CFrame.new(1.65, 0, stickDist * 0.90)).Position,
+    }
+    local bestPos = candidates[1]
+    local bestRisk = math.huge
+    for idx, cand in ipairs(candidates) do
+        local risk = (idx == 1) and 0 or 0.4
+        for _, th in ipairs(threats) do
+            local delta = cand - th.pos
+            local d = delta.Magnitude
+            if d < 18 then
+                local weight = th.active and 2.6 or 1.0
+                risk = risk + (18 - d) * weight
+                if d > 0.2 and th.look:Dot(delta / d) > 0.35 then
+                    risk = risk + 4.5 * weight
+                end
+            end
+        end
+        if risk < bestRisk then
+            bestRisk = risk
+            bestPos = cand
+        end
+    end
+    return CFrame.lookAt(bestPos, pos)
 end
 
 local function isRangedWeapon()
@@ -1139,31 +1312,48 @@ local function executeParryBlock()
     if char:GetAttribute("Dead") or char:GetAttribute("KnockedDown") or char:GetAttribute("Carried") then return end
 
     local now = os.clock()
-    if now - LastParryAt < 0.058 then return end
-
     local beh = getMyBehavior()
     if beh and (beh:HasTag("Stun") or beh:HasTag("TrueStun")) then
         return
     end
 
-    if ParryState.Blocking and (now - ParryState.BlockStartedAt) <= 0.045 then
-        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, now + 0.12)
+    local holdSec = ParryState.getHoldSec()
+    local maxCrowdHit = 0
+    for _, pe in pairs(PendingParry) do
+        if type(pe.hitAt) == "number" and pe.hitAt >= now and pe.hitAt <= (now + 0.36) and pe.hitAt > maxCrowdHit then
+            maxCrowdHit = pe.hitAt
+        end
+    end
+    if maxCrowdHit > now then
+        holdSec = math.clamp(math.max(holdSec, (maxCrowdHit - now) + 0.085), 0.14, 0.36)
+    end
+
+    if ParryState.Blocking and (now - ParryState.BlockStartedAt) < 0.105 then
+        ParryState.BlockToken = ParryState.BlockToken + 1
+        local keepTok = ParryState.BlockToken
+        ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, now + holdSec + 0.03)
+        task.delay(holdSec, function()
+            releaseParryBlock(keepTok)
+        end)
         return
     end
+
+    if (now - LastParryAt) < 0.055 and not ParryState.Blocking then return end
 
     ParryState.BlockToken = ParryState.BlockToken + 1
     local tok = ParryState.BlockToken
 
-    local holdSec = ParryState.getHoldSec()
     LastParryAt = now
     ParryState.HoldM1Until = now + holdSec + 0.04
-
-    local needFeint = needFeintForParry(beh, now)
 
     if Runtime.Combat.LastChargeSent or LocalPlayer:GetAttribute("CursedCharging") == true then
         Runtime.Combat.LastChargeSent = false
         fireInput("Charge", false, {})
     end
+    local cam = Workspace.CurrentCamera
+    fireInput("M1", false, cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1))
+
+    local needFeint = needFeintForParry(beh, now)
 
     local function pressAndReleaseBlock()
         if not Running or not Config.AutoParry or ParryState.BlockToken ~= tok then return end
@@ -1193,6 +1383,11 @@ local function executeParryBlock()
                 fireInput("M2", false, {})
             end
             pressAndReleaseBlock()
+        end)
+        task.delay(0.035, function()
+            if Running and Config.AutoParry and ParryState.BlockToken == tok and not ParryState.Blocking then
+                pressAndReleaseBlock()
+            end
         end)
         return
     end
@@ -1251,6 +1446,8 @@ local function isThreatToMe(attacker, myRoot, explicitVictim, origin, dir, projR
             or moveDot >= 8
             or attacker:GetAttribute("Boss") ~= nil
             or attacker:GetAttribute("BossId") ~= nil
+            or attacker:GetAttribute("RaidFoe") ~= nil
+            or attacker:GetAttribute("RaidThief") == true
             or tonumber(attacker:GetAttribute("KaisenAggro")) == LocalPlayer.UserId
             or attacker:GetAttribute("Target") == LocalPlayer.Name
         then
@@ -1363,7 +1560,7 @@ local function shouldPauseAttackForParry()
     if beh and (beh:GetBehavior("Blocking") ~= nil or beh:GetBehavior("Parry") ~= nil) then
         return true
     end
-    return getEarliestParryDelay() <= 0.30
+    return getEarliestParryDelay() <= 0.36
 end
 
 local function resolveActiveTrackTiming(attacker, fallbackDelay)
@@ -1423,11 +1620,13 @@ if VisualPacket and VisualPacket.OnClientEvent then
             end
             if Config.AutoParry and targetChar == myChar and (props.Index == "Perfect" or props.Index == "Deflect" or props.Index == "Turn") then
                 LastParryAt = 0
-                local curTok = ParryState.BlockToken
-                ParryState.HoldM1Until = os.clock() + 0.025
-                task.delay(0.02, function()
-                    releaseParryBlock(curTok)
-                end)
+                if getEarliestParryDelay() > 0.14 then
+                    local curTok = ParryState.BlockToken
+                    ParryState.HoldM1Until = os.clock() + 0.025
+                    task.delay(0.02, function()
+                        releaseParryBlock(curTok)
+                    end)
+                end
             end
             return
         elseif not Config.AutoParry then
@@ -1435,11 +1634,13 @@ if VisualPacket and VisualPacket.OnClientEvent then
         elseif CombatParryMod and visual == CombatParryMod then
             if props.Character == myChar then
                 LastParryAt = 0
-                local curTok = ParryState.BlockToken
-                ParryState.HoldM1Until = os.clock() + 0.025
-                task.delay(0.02, function()
-                    releaseParryBlock(curTok)
-                end)
+                if getEarliestParryDelay() > 0.14 then
+                    local curTok = ParryState.BlockToken
+                    ParryState.HoldM1Until = os.clock() + 0.025
+                    task.delay(0.02, function()
+                        releaseParryBlock(curTok)
+                    end)
+                end
             end
             return
         end
@@ -2044,7 +2245,7 @@ trackThread(task.spawn(function()
                 FeintStamp[m] = nil
             end
         end
-        task.wait(0.45)
+        task.wait(0.20)
     end
 end))
 
@@ -2064,16 +2265,92 @@ local function releaseChargeIfActive()
     end
 end
 
+Runtime.NON_AUTO_SKILLS = {
+    ["Reversed Cursed Technique"] = true,
+    ["Veil"] = true,
+    ["Simple Domain"] = true,
+    ["Domain Amplification"] = true,
+    ["Shadow Swim"] = true,
+    ["Infinity"] = true,
+    ["Swap"] = true,
+    ["Invert"] = true,
+}
+
+function Runtime.getSkillCost(char, tool)
+    if not tool then return 0 end
+    local costs = Runtime.Modules.Config and Runtime.Modules.Config.CursedEnergy and Runtime.Modules.Config.CursedEnergy.Costs
+    local entry = costs and costs[tool.Name]
+    local baseCost = (type(entry) == "table" and tonumber(entry.Cast)) or tonumber(tool:GetAttribute("Cost")) or tonumber(tool:GetAttribute("CECost")) or 0
+    if baseCost <= 0 then
+        return 0
+    end
+    local rtoUntil = tonumber(LocalPlayer:GetAttribute("RTOUntil"))
+    local tech = LocalPlayer:GetAttribute("Technique")
+    if rtoUntil and tech ~= nil and tool:GetAttribute("WeaponClass") == tech and Workspace:GetServerTimeNow() < rtoUntil then
+        if (tonumber(LocalPlayer:GetAttribute("RCTEfficiency")) or 100) > 0 then
+            return 0
+        end
+    end
+    if Runtime.Modules.SkillTree and type(Runtime.Modules.SkillTree.CastOf) == "function" then
+        local okCast, modCost = pcall(Runtime.Modules.SkillTree.CastOf, LocalPlayer, tool.Name, baseCost)
+        if okCast and type(modCost) == "number" then
+            baseCost = modCost
+        end
+    end
+    return math.max(0, baseCost)
+end
+
+function Runtime.isSkillAvailable(char, tool, cost, now)
+    if not (tool and tool:IsA("Tool")) then return false end
+    if Runtime.NON_AUTO_SKILLS[tool.Name] then return false end
+    if not (tool:GetAttribute("WeaponClass") ~= nil or tool:GetAttribute("HotbarSlot") ~= nil or tool:GetAttribute("Skill") ~= nil) then
+        return false
+    end
+    local minGap = cost <= 0 and 2.2 or 4.2
+    local lastUsed = Runtime.Combat.SkillCooldowns[tool] or 0
+    if (now - lastUsed) < minGap then return false end
+
+    local cdBase = string.gsub(string.gsub(tool.Name, " and ", "And"), "%s", "")
+    local cdAttr = LocalPlayer:GetAttribute(cdBase .. "Cooldown")
+    if cdAttr == nil and char then cdAttr = char:GetAttribute(cdBase .. "Cooldown") end
+    if cdAttr == true or (type(cdAttr) == "number" and cdAttr > Workspace:GetServerTimeNow()) then
+        return false
+    end
+    local beh = getMyBehavior()
+    if beh and type(beh.HasCooldown) == "function" then
+        local okCd, onCd = pcall(function()
+            return beh:HasCooldown(cdBase) or beh:HasCooldown(tool.Name)
+        end)
+        if okCd and onCd then return false end
+    end
+    local zoneMod = Runtime.Modules.Zone
+    if zoneMod and type(zoneMod.Ultimates) == "table" and zoneMod.Ultimates[tool.Name] then
+        local zn = tonumber(tool:GetAttribute("ZoneNeed"))
+        if zn and type(zoneMod.Of) == "function" then
+            local okZ, curZ = pcall(zoneMod.Of, LocalPlayer)
+            if okZ and type(curZ) == "number" and curZ + 1e-6 < zn then return false end
+        elseif type(zoneMod.Open) == "function" then
+            local okO, isOpen = pcall(zoneMod.Open, LocalPlayer, tool.Name)
+            if okO and not isOpen then return false end
+        end
+    end
+    return true
+end
+
 local function performAttackCycle(forcedTarget)
     local char, hrp, hum = getMyChar()
     if not char or not hrp or not hum then return end
     if char:GetAttribute("KnockedDown") or char:GetAttribute("Carried") then
+        Runtime.Combat.ChargeUntil = 0
         releaseChargeIfActive()
         return
     end
 
-    if shouldPauseAttackForParry() then
+    if Config.AutoParry and shouldPauseAttackForParry() then
+        Runtime.Combat.ChargeUntil = 0
         releaseChargeIfActive()
+        local cam = Workspace.CurrentCamera
+        fireInput("M1", false, cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1))
         return
     end
 
@@ -2083,8 +2360,14 @@ local function performAttackCycle(forcedTarget)
         target = getNearestHostile(80, false)
     end
     if not target or isDeadModel(target) then
+        Runtime.Combat.ActiveTarget = nil
+        Runtime.Combat.ChargeUntil = 0
+        releaseChargeIfActive()
         return
     end
+
+    Runtime.Combat.ActiveTarget = target
+    Runtime.Combat.ActiveUntil = now + 0.25
 
     local tRoot = getEntityRoot(target)
     if not tRoot then return end
@@ -2094,8 +2377,12 @@ local function performAttackCycle(forcedTarget)
         fireInput("Aim", true, tRoot.Position)
     else
         local mode = Config.FarmOffsetMode == "Above" and "Above" or "Behind"
-        if dist > (Config.FarmDistance + 1.5) then
-            local cf = getCombatCFrame(tRoot, mode, Config.FarmDistance)
+        local toMeFlat = Vector3.new(hrp.Position.X - tRoot.Position.X, 0, hrp.Position.Z - tRoot.Position.Z)
+        local tLook = tRoot.CFrame.LookVector
+        local behindFlat = Vector3.new(-tLook.X, 0, -tLook.Z)
+        local backAlign = (toMeFlat.Magnitude > 0.1 and behindFlat.Magnitude > 0.1) and toMeFlat.Unit:Dot(behindFlat.Unit) or 1
+        if dist > (Config.AutoParry and 4.6 or (Config.FarmDistance + 1.2)) or backAlign < 0.55 then
+            local cf = getCombatCFrame(tRoot, mode, Config.FarmDistance, target)
             moveToCFrame(hrp, cf)
             dist = (tRoot.Position - hrp.Position).Magnitude
         else
@@ -2107,6 +2394,31 @@ local function performAttackCycle(forcedTarget)
         fireInput("Aim", true, tRoot.Position)
     end
 
+    if char:GetAttribute("HasWeapon") ~= true then
+        if (now - (Runtime.Combat.LastWeaponDrawAt or 0)) >= 0.85 then
+            Runtime.Combat.LastWeaponDrawAt = now
+            Runtime.Combat.ChargeUntil = 0
+            releaseChargeIfActive()
+            fireInput("Weapon", true, {})
+            task.delay(0.05, function()
+                if Running then
+                    fireInput("Weapon", false, {})
+                end
+            end)
+        end
+    end
+
+    if now < (Runtime.Combat.ChargeUntil or 0) then
+        if not Runtime.Combat.LastChargeSent then
+            Runtime.Combat.LastChargeSent = true
+            fireInput("Charge", true, {})
+        end
+        return
+    elseif Runtime.Combat.LastChargeSent or LocalPlayer:GetAttribute("CursedCharging") == true then
+        Runtime.Combat.ChargeUntil = 0
+        releaseChargeIfActive()
+    end
+
     if target:GetAttribute("KnockedDown") == true and dist <= 8.5 then
         releaseChargeIfActive()
         fireInput("Execute", true, {})
@@ -2116,12 +2428,13 @@ local function performAttackCycle(forcedTarget)
         return
     end
 
-    if Runtime.isBlocking(target) and (now - LastCritAt >= 1.05) and getEarliestParryDelay() > 0.45 then
+    local safeParryGap = (not Config.AutoParry) or (getEarliestParryDelay() > 0.45)
+    if Runtime.isBlocking(target) and (now - LastCritAt >= 1.15) and safeParryGap then
         if dist <= (isRangedWeapon() and 95 or 18) then
             LastCritAt = now
             Runtime.GuardActiveUntil[target] = nil
             releaseChargeIfActive()
-            fireInput("M1", false, {})
+            fireInput("M1", false, Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.LookVector or (tRoot.Position - hrp.Position).Unit)
             fireInput("Critical", true, {})
             task.delay(0.06, function()
                 fireInput("Critical", false, {})
@@ -2130,76 +2443,86 @@ local function performAttackCycle(forcedTarget)
         end
     end
 
-    local hasCE, ce, maxCe, isCharging = getCombatStateCE(char)
-    local needCE = hasCE and (ce < math.max(35, maxCe * 0.55))
+    local hasCE, ce = getCombatStateCE(char)
+    local freeSkill, readyCeSkill = nil, nil
+    local lowestCeCost = nil
+    local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+    local scanPools = {}
+    if backpack then table.insert(scanPools, backpack) end
+    table.insert(scanPools, char)
 
-    if (now - LastSkillAt >= 1.05) and getEarliestParryDelay() > 0.48 then
-        local readyTool = nil
-        local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
-        local scanPools = {}
-        if backpack then table.insert(scanPools, backpack) end
-        table.insert(scanPools, char)
-        for _, pool in ipairs(scanPools) do
-            for _, tool in ipairs(pool:GetChildren()) do
-                if tool:IsA("Tool") and (tool:GetAttribute("WeaponClass") ~= nil or tool:GetAttribute("HotbarSlot") ~= nil or tool:GetAttribute("Skill") ~= nil) then
-                    local lastUsed = Runtime.Combat.SkillCooldowns[tool] or 0
-                    local cost = tonumber(tool:GetAttribute("Cost")) or tonumber(tool:GetAttribute("CECost")) or 18
-                    if (now - lastUsed >= 2.6) and (not hasCE or ce >= cost or cost <= 0) then
-                        readyTool = tool
-                        break
+    for _, pool in ipairs(scanPools) do
+        for _, tool in ipairs(pool:GetChildren()) do
+            if tool:IsA("Tool") and not Runtime.NON_AUTO_SKILLS[tool.Name] and (tool:GetAttribute("WeaponClass") ~= nil or tool:GetAttribute("HotbarSlot") ~= nil or tool:GetAttribute("Skill") ~= nil) then
+                local cost = Runtime.getSkillCost(char, tool)
+                if cost > 0 then
+                    if not lowestCeCost or cost < lowestCeCost then
+                        lowestCeCost = cost
+                    end
+                end
+                if Runtime.isSkillAvailable(char, tool, cost, now) then
+                    if cost <= 0 and not freeSkill then
+                        freeSkill = tool
+                    elseif cost > 0 and ce >= cost and not readyCeSkill then
+                        readyCeSkill = tool
                     end
                 end
             end
-            if readyTool then break end
-        end
-        if readyTool then
-            LastSkillAt = now
-            Runtime.Combat.SkillCooldowns[readyTool] = now
-            releaseChargeIfActive()
-            fireInput("Aim", true, tRoot.Position)
-            fireInput("Ability", true, readyTool)
-            task.delay(0.08, function()
-                if Running then
-                    fireInput("Ability", false, readyTool)
-                end
-            end)
-            if hasCE and ce < maxCe * 0.85 then
-                task.delay(0.14, function()
-                    if Running and not shouldPauseAttackForParry() then
-                        Runtime.Combat.LastChargeSent = true
-                        fireInput("Charge", true, {})
-                    end
-                end)
-            end
-            return
         end
     end
 
-    local swingCadence = needCE and 0.38 or 0.08
-    if now - LastAttackAt < swingCadence then
-        if hasCE and (ce < maxCe * 0.85) and not isCharging and not Runtime.Combat.LastChargeSent and (now - LastAttackAt >= 0.04) and not shouldPauseAttackForParry() then
-            Runtime.Combat.LastChargeSent = true
-            fireInput("Charge", true, {})
-        end
+    local m1Count = Runtime.Combat.M1StreakCount or 0
+    if safeParryGap and m1Count >= 4 and freeSkill and (now - LastSkillAt >= 2.2) then
+        LastSkillAt = now
+        Runtime.Combat.M1StreakCount = 0
+        Runtime.Combat.SkillCooldowns[freeSkill] = now
+        releaseChargeIfActive()
+        fireInput("Aim", true, tRoot.Position)
+        fireInput("Ability", true, freeSkill)
+        task.delay(0.08, function()
+            if Running then
+                fireInput("Ability", false, freeSkill)
+            end
+        end)
+        return
+    elseif safeParryGap and m1Count >= 5 and readyCeSkill and (now - LastSkillAt >= 4.2) then
+        LastSkillAt = now
+        Runtime.Combat.M1StreakCount = 0
+        Runtime.Combat.SkillCooldowns[readyCeSkill] = now
+        releaseChargeIfActive()
+        fireInput("Aim", true, tRoot.Position)
+        fireInput("Ability", true, readyCeSkill)
+        task.delay(0.08, function()
+            if Running then
+                fireInput("Ability", false, readyCeSkill)
+            end
+        end)
+        return
+    elseif hasCE and lowestCeCost and ce < lowestCeCost and m1Count >= 8 and (now - (Runtime.Combat.LastChargeWindowAt or 0) >= 4.0) then
+        Runtime.Combat.M1StreakCount = 0
+        Runtime.Combat.LastChargeWindowAt = now
+        Runtime.Combat.ChargeUntil = now + 0.62
+        Runtime.Combat.LastChargeSent = true
+        fireInput("Charge", true, {})
         return
     end
 
+    if (now - LastAttackAt) < 0.09 then
+        return
+    end
     LastAttackAt = now
-    if isCharging or Runtime.Combat.LastChargeSent then
-        releaseChargeIfActive()
+    if (now - (Runtime.Combat.LastM1CountedAt or 0)) >= 0.24 then
+        Runtime.Combat.LastM1CountedAt = now
+        Runtime.Combat.M1StreakCount = m1Count + 1
     end
     fireInput("M1", true, getM1Payload())
-    if hasCE and (ce < maxCe * 0.85) then
-        task.delay(0.04, function()
-            if Running and (Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest) and not shouldPauseAttackForParry() then
-                local okCE, curCE, curMax = getCombatStateCE(LocalPlayer.Character)
-                if okCE and curCE < curMax * 0.88 then
-                    Runtime.Combat.LastChargeSent = true
-                    fireInput("Charge", true, {})
-                end
-            end
-        end)
-    end
+    task.delay(0.055, function()
+        if Running and not (Config.AutoParry and shouldPauseAttackForParry()) then
+            local cam = Workspace.CurrentCamera
+            local lv = (cam and cam.CFrame.LookVector) or (tRoot and tRoot.Parent and hrp and hrp.Parent and (tRoot.Position - hrp.Position).Unit) or Vector3.new(0, 0, -1)
+            fireInput("M1", false, lv)
+        end
+    end)
 end
 
 function ParryState.processEntry(k, entry, now, hrp)
@@ -2270,11 +2593,18 @@ function ParryState.processEntry(k, entry, now, hrp)
             PendingParry[k] = nil
             return
         end
-        if (now - LastParryAt) < 0.058 then
-            if ParryState.Blocking and (now - ParryState.BlockStartedAt) <= 0.090 and entry.hitAt <= (ParryState.BlockStartedAt + 0.105) then
+        if (now - LastParryAt) < 0.055 then
+            if ParryState.Blocking then
+                ParryState.BlockToken = ParryState.BlockToken + 1
+                local holdTok = ParryState.BlockToken
+                local ext = math.clamp(math.max(ParryState.getHoldSec(), (entry.hitAt - now) + 0.085), 0.14, 0.34)
+                ParryState.HoldM1Until = math.max(ParryState.HoldM1Until, now + ext)
+                task.delay(ext, function()
+                    releaseParryBlock(holdTok)
+                end)
                 PendingParry[k] = nil
             else
-                entry.fireAt = LastParryAt + 0.058
+                entry.fireAt = LastParryAt + 0.055
             end
         else
             PendingParry[k] = nil
@@ -2356,6 +2686,17 @@ function ParryState.scanActiveTracks(now, hrp, myChar)
         })
     end
 
+    local entities = getEntitiesFolder()
+    if entities then
+        for _, m in ipairs(entities:GetChildren()) do
+            if not EnemyAnimConns[m] and m ~= myChar and not isDeadModel(m) and not isCivilian(m) and not isOwnOrOwnSummon(myChar, m) then
+                local r = getEntityRoot(m)
+                if r and (r.Position - hrp.Position).Magnitude <= 45 then
+                    attachEntityAnimator(m)
+                end
+            end
+        end
+    end
     for model in pairs(EnemyAnimConns) do
         checkModel(model)
     end
@@ -2381,7 +2722,7 @@ function ParryState.step(frameDt)
         end
 
         local maxHold = math.max(0.24, ParryState.getHoldSec() + 0.05)
-        if ParryState.Blocking and (now - ParryState.BlockStartedAt >= maxHold) then
+        if ParryState.Blocking and ((not Config.AutoParry) or (now - ParryState.BlockStartedAt >= maxHold)) then
             ParryState.BlockToken = ParryState.BlockToken + 1
             ParryState.Blocking = false
             fireInput("Block", false, {})
@@ -2407,6 +2748,18 @@ trackConn(RunService.Heartbeat:Connect(function(dt)
     if not char then return end
 
     ParryState.step(dt)
+
+    if Config.AutoParry and (Config.AutoRaid or Config.AutoBoss or Config.AutoFarmHostiles or Config.AutoJob or Config.AutoQuest) then
+        local activeTgt = Runtime.Combat.ActiveTarget
+        if activeTgt and os.clock() <= (Runtime.Combat.ActiveUntil or 0) and activeTgt.Parent and not isDeadModel(activeTgt) then
+            if not (char:GetAttribute("KnockedDown") or char:GetAttribute("Carried")) and LocalPlayer:GetAttribute("InMenu") ~= true and LocalPlayer:GetAttribute("InCutscene") ~= true then
+                local aRoot = getEntityRoot(activeTgt)
+                if aRoot and not isRangedWeapon() then
+                    moveToCFrame(hrp, getCombatCFrame(aRoot, Config.FarmOffsetMode, Config.FarmDistance, activeTgt))
+                end
+            end
+        end
+    end
 
     if Config.WalkSpeedEnabled and hum.WalkSpeed ~= Config.WalkSpeedValue then
         hum.WalkSpeed = Config.WalkSpeedValue
@@ -2832,6 +3185,7 @@ function Runtime.collectLoot(char, hrp)
     end
     if not best then return false end
 
+    Runtime.Combat.ActiveTarget = nil
     LastPromptAt = now
     local pr = best.Prompt
     if pr and pr.Enabled then
@@ -2972,8 +3326,13 @@ trackThread(task.spawn(function()
                         end
                     end
                 end
-                table.sort(dynamicNames)
                 local opts = { "All Hostiles", "All Curses", "Curse Users & NPCs", "Bosses" }
+                local baseSet = { ["All Hostiles"] = true, ["All Curses"] = true, ["Curse Users & NPCs"] = true, ["Bosses"] = true }
+                if type(Config.SelectedFarmMob) == "string" and Config.SelectedFarmMob ~= "" and not baseSet[Config.SelectedFarmMob] and not seen[Config.SelectedFarmMob] then
+                    seen[Config.SelectedFarmMob] = true
+                    table.insert(dynamicNames, Config.SelectedFarmMob)
+                end
+                table.sort(dynamicNames)
                 for _, nm in ipairs(dynamicNames) do
                     table.insert(opts, nm)
                 end
@@ -2985,6 +3344,10 @@ trackThread(task.spawn(function()
                     if dd then
                         if dd.Refresh then pcall(function() dd:Refresh(opts) end)
                         elseif dd.SetValues then pcall(function() dd:SetValues(opts) end) end
+                        if Config.SelectedFarmMob ~= "" then
+                            if dd.Select then pcall(function() dd:Select(Config.SelectedFarmMob) end)
+                            elseif dd.Set then pcall(function() dd:Set(Config.SelectedFarmMob) end) end
+                        end
                         task.defer(function() Runtime.patchRegisteredDropdown(dd) end)
                     end
                 end
@@ -3426,6 +3789,7 @@ function Runtime.forceLeaveRaid()
     end
     Runtime.Raid.EndedAt = nil
     Runtime.Raid.LastActionAt = os.clock()
+    Runtime.saveConfig()
     if Runtime.Remotes.Raids then
         pcall(function()
             Runtime.Remotes.Raids:FireServer("Leave")
@@ -3440,23 +3804,31 @@ function Runtime.stepRaid(char, hrp)
     local now = os.clock()
 
     if inRaid then
-        if Config.AutoCollectLoot then
-            if Runtime.collectLoot(char, hrp) then return true end
-        end
-
         local enemy = getNearestHostile(math.huge, false, nil)
         if enemy then
             Runtime.Raid.EndedAt = nil
             local eRoot = getEntityRoot(enemy)
             if eRoot then
-                local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
+                local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance, enemy)
                 moveToCFrame(hrp, cf)
                 performAttackCycle(enemy)
                 return true
             end
         end
 
-        if Runtime.Remotes.Raids and (now - Runtime.Raid.LastActionAt >= 1.5) then
+        Runtime.Combat.ActiveTarget = nil
+        if Config.AutoCollectLoot then
+            if Runtime.collectLoot(char, hrp) then return true end
+        end
+
+        local arena = Workspace:FindFirstChild("RaidArena")
+        local markers = arena and arena:FindFirstChild("Markers")
+        local middle = markers and markers:FindFirstChild("Middle")
+        if middle and middle:IsA("BasePart") and (middle.Position - hrp.Position).Magnitude > 28 then
+            moveToCFrame(hrp, CFrame.new(middle.Position + Vector3.new(0, 3, 0)))
+        end
+
+        if Runtime.Remotes.Raids and (now - Runtime.Raid.LastActionAt >= 0.9) then
             Runtime.Raid.LastActionAt = now
             pcall(function()
                 Runtime.Remotes.Raids:FireServer("Ready")
@@ -3848,12 +4220,15 @@ trackThread(task.spawn(function()
                     if enemy then
                         local eRoot = getEntityRoot(enemy)
                         if eRoot and not isInSafeZone(eRoot.Position) then
-                            local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance)
+                            local cf = getCombatCFrame(eRoot, Config.FarmOffsetMode, Config.FarmDistance, enemy)
                             moveToCFrame(hrp, cf)
                             performAttackCycle(enemy)
                         end
                     elseif Config.FarmPatrol then
+                        Runtime.Combat.ActiveTarget = nil
                         Runtime.stepPatrol(hrp)
+                    else
+                        Runtime.Combat.ActiveTarget = nil
                     end
                 end
             end
@@ -4296,29 +4671,46 @@ task.delay(1.1, Runtime.syncWindUIChrome)
 
 local function syncChargeOnAutomationOff()
     if not (Config.AutoFarmHostiles or Config.AutoBoss or Config.AutoRaid or Config.AutoJob or Config.AutoQuest) then
+        Runtime.Combat.ActiveTarget = nil
+        Runtime.Combat.ChargeUntil = 0
         releaseChargeIfActive()
     end
 end
+
+function Runtime.ensureValidOption(list, curVal, fallback)
+    if type(list) == "table" and curVal ~= nil then
+        for _, v in ipairs(list) do
+            if tostring(v) == tostring(curVal) then
+                return v
+            end
+        end
+    end
+    return fallback
+end
+
+Runtime.loadConfig()
 
 Runtime.UI.FarmTab = Window:Tab({ Title = "Farm", Icon = "compass" })
 
 Runtime.UI.QuestSec = Runtime.UI.FarmTab:Section({ Title = "Auto Quest", Opened = true })
 Runtime.UI.QuestSec:Toggle({
     Title = "Auto Quest",
-    Value = false,
+    Value = Config.AutoQuest,
     Callback = function(v)
         Config.AutoQuest = v
         syncChargeOnAutomationOff()
+        Runtime.saveConfig()
     end,
 })
 
 Runtime.UI.JobSec = Runtime.UI.FarmTab:Section({ Title = "Auto Job", Opened = true })
 Runtime.UI.JobSec:Toggle({
     Title = "Auto Job",
-    Value = false,
+    Value = Config.AutoJob,
     Callback = function(v)
         Config.AutoJob = v
         syncChargeOnAutomationOff()
+        Runtime.saveConfig()
     end,
 })
 
@@ -4327,12 +4719,37 @@ Runtime.UI.FarmTab:Divider()
 Runtime.UI.FarmSec = Runtime.UI.FarmTab:Section({ Title = "Auto Farm", Opened = true })
 Runtime.UI.FarmSec:Toggle({
     Title = "Auto Farm",
-    Value = false,
+    Value = Config.AutoFarmHostiles,
     Callback = function(v)
         Config.AutoFarmHostiles = v
         syncChargeOnAutomationOff()
+        Runtime.saveConfig()
     end,
 })
+do
+    local baseOpts = { "All Hostiles", "All Curses", "Curse Users & NPCs", "Bosses" }
+    local seen = {}
+    for _, o in ipairs(baseOpts) do seen[o] = true end
+    local dyn = {}
+    local ck = Runtime.Modules.CurseKinds
+    if ck and type(ck.List) == "table" then
+        for k, v in pairs(ck.List) do
+            local nm = Runtime.toTitleCase((type(v) == "table" and (v.Name or v.Title)) or tostring(k))
+            if nm ~= "" and not seen[nm] then
+                seen[nm] = true
+                table.insert(dyn, nm)
+            end
+        end
+    end
+    if type(Config.SelectedFarmMob) == "string" and Config.SelectedFarmMob ~= "" and not seen[Config.SelectedFarmMob] then
+        seen[Config.SelectedFarmMob] = true
+        table.insert(dyn, Config.SelectedFarmMob)
+    end
+    table.sort(dyn)
+    for _, nm in ipairs(dyn) do table.insert(baseOpts, nm) end
+    Runtime.Farm.Options = baseOpts
+    Config.SelectedFarmMob = Runtime.ensureValidOption(Runtime.Farm.Options, Config.SelectedFarmMob, "All Hostiles")
+end
 Runtime.UI.FarmMobDropdown = Runtime.registerDropdown(Runtime.UI.FarmSec:Dropdown({
     Title = "Mob Selection",
     Values = Runtime.Farm.Options,
@@ -4340,6 +4757,7 @@ Runtime.UI.FarmMobDropdown = Runtime.registerDropdown(Runtime.UI.FarmSec:Dropdow
     Multi = false,
     Callback = function(v)
         Config.SelectedFarmMob = Runtime.pickSingleValue(v, "All Hostiles")
+        Runtime.saveConfig()
     end,
 }))
 
@@ -4348,12 +4766,13 @@ Runtime.UI.FarmTab:Divider()
 Runtime.UI.LootSec = Runtime.UI.FarmTab:Section({ Title = "Auto Loot", Opened = true })
 do
     local initialLootOpts = Runtime.buildLootCatalog()
-    Config.SelectedLootItem = initialLootOpts[1] or "Loot Bag"
+    Config.SelectedLootItem = Runtime.ensureValidOption(initialLootOpts, Config.SelectedLootItem, initialLootOpts[1] or "Loot Bag")
     Runtime.UI.LootSec:Toggle({
         Title = "Auto Loot",
-        Value = false,
+        Value = Config.AutoCollectLoot,
         Callback = function(v)
             Config.AutoCollectLoot = v
+            Runtime.saveConfig()
         end,
     })
     Runtime.UI.LootDropdown = Runtime.registerDropdown(Runtime.UI.LootSec:Dropdown({
@@ -4363,6 +4782,7 @@ do
         Multi = false,
         Callback = function(v)
             Config.SelectedLootItem = Runtime.pickSingleValue(v, Config.SelectedLootItem)
+            Runtime.saveConfig()
         end,
     }))
 end
@@ -4372,35 +4792,43 @@ Runtime.UI.FarmTab:Divider()
 Runtime.UI.RaidSec = Runtime.UI.FarmTab:Section({ Title = "Auto Raid", Opened = true })
 Runtime.UI.AutoRaidToggle = Runtime.UI.RaidSec:Toggle({
     Title = "Auto Raid",
-    Value = false,
+    Value = Config.AutoRaid,
     Callback = function(v)
         Config.AutoRaid = v
         syncChargeOnAutomationOff()
+        Runtime.saveConfig()
     end,
 })
-Runtime.registerDropdown(Runtime.UI.RaidSec:Dropdown({
-    Title = "Raid Zone",
-    Values = { "Ton Room", "Disciplinary Pit", "Cursed Warehouse" },
-    Value = "Ton Room",
-    Multi = false,
-    Callback = function(v)
-        Config.SelectedRaid = Runtime.pickSingleValue(v, "Ton Room")
-    end,
-}))
+do
+    local raidZones = { "Ton Room", "Disciplinary Pit", "Cursed Warehouse" }
+    Config.SelectedRaid = Runtime.ensureValidOption(raidZones, Config.SelectedRaid, "Ton Room")
+    Runtime.registerDropdown(Runtime.UI.RaidSec:Dropdown({
+        Title = "Raid Zone",
+        Values = raidZones,
+        Value = Config.SelectedRaid,
+        Multi = false,
+        Callback = function(v)
+            Config.SelectedRaid = Runtime.pickSingleValue(v, "Ton Room")
+            Runtime.saveConfig()
+        end,
+    }))
+end
 Runtime.registerDropdown(Runtime.UI.RaidSec:Dropdown({
     Title = "Grade",
     Values = { "1", "2", "3", "4", "5", "6" },
-    Value = "1",
+    Value = tostring(math.clamp(math.floor(tonumber(Config.RaidGrade) or 1), 1, 6)),
     Multi = false,
     Callback = function(v)
         Config.RaidGrade = tonumber(Runtime.pickSingleValue(v, "1")) or 1
+        Runtime.saveConfig()
     end,
 }))
 Runtime.UI.RaidSec:Toggle({
     Title = "Auto Skip Wait",
-    Value = true,
+    Value = Config.AutoSkipRaidWait,
     Callback = function(v)
         Config.AutoSkipRaidWait = v
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.RaidSec:Button({
@@ -4423,7 +4851,7 @@ do
     for _, def in ipairs(Runtime.Boss.Defs) do
         table.insert(bossNames, Runtime.toTitleCase(def.Name))
     end
-    Config.SelectedBoss = bossNames[1] or "Choso"
+    Config.SelectedBoss = Runtime.ensureValidOption(bossNames, Config.SelectedBoss, bossNames[1] or "Choso")
     Runtime.registerDropdown(Runtime.UI.BossSec:Dropdown({
         Title = "Selection",
         Values = bossNames,
@@ -4431,15 +4859,17 @@ do
         Multi = false,
         Callback = function(v)
             Config.SelectedBoss = Runtime.pickSingleValue(v, Config.SelectedBoss)
+            Runtime.saveConfig()
         end,
     }))
 end
 Runtime.UI.BossSec:Toggle({
     Title = "Auto Boss",
-    Value = false,
+    Value = Config.AutoBoss,
     Callback = function(v)
         Config.AutoBoss = v
         syncChargeOnAutomationOff()
+        Runtime.saveConfig()
     end,
 })
 
@@ -4448,10 +4878,11 @@ Runtime.UI.CombatTab = Window:Tab({ Title = "Combat", Icon = "swords" })
 Runtime.UI.ParrySec = Runtime.UI.CombatTab:Section({ Title = "Auto Parry", Opened = true })
 Runtime.UI.ParrySec:Toggle({
     Title = "Auto Parry",
-    Value = false,
+    Value = Config.AutoParry,
     Callback = function(v)
         Config.AutoParry = v
         syncAllAnimHooks()
+        Runtime.saveConfig()
     end,
 })
 
@@ -4460,44 +4891,50 @@ Runtime.UI.VisualTab = Window:Tab({ Title = "Visual", Icon = "eye" })
 Runtime.UI.ESPSec = Runtime.UI.VisualTab:Section({ Title = "ESP", Opened = true })
 Runtime.UI.ESPSec:Toggle({
     Title = "ESP NPC",
-    Value = false,
+    Value = Config.ESP_NPC,
     Callback = function(v)
         Config.ESP_NPC = v
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.ESPSec:Toggle({
     Title = "ESP Curse",
-    Value = false,
+    Value = Config.ESP_Curse,
     Callback = function(v)
         Config.ESP_Curse = v
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.ESPSec:Toggle({
     Title = "ESP Boss",
-    Value = false,
+    Value = Config.ESP_Boss,
     Callback = function(v)
         Config.ESP_Boss = v
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.ESPSec:Toggle({
     Title = "ESP Player",
-    Value = false,
+    Value = Config.ESP_Players,
     Callback = function(v)
         Config.ESP_Players = v
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.ESPSec:Toggle({
     Title = "ESP Material",
-    Value = false,
+    Value = Config.ESP_Material,
     Callback = function(v)
         Config.ESP_Material = v
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.ESPSec:Toggle({
     Title = "ESP Shrine",
-    Value = false,
+    Value = Config.ESP_Shrines,
     Callback = function(v)
         Config.ESP_Shrines = v
+        Runtime.saveConfig()
     end,
 })
 
@@ -4507,19 +4944,21 @@ Runtime.UI.DisplaySec = Runtime.UI.VisualTab:Section({ Title = "Display & Effect
 Runtime.UI.DisplaySec:Toggle({
     Title = "Low-FX / FPS Boost",
     Desc = "Disables Heavy Particles & Global Shadows For Smoother Mobile FPS.",
-    Value = false,
+    Value = Config.LowFXMode,
     Callback = function(v)
         Config.LowFXMode = v
         toggleLowFX(v)
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.DisplaySec:Toggle({
     Title = "No Fog & Clear Vision",
     Desc = "Removes Map Fog, Atmosphere Haze, And WorldFocus Blur.",
-    Value = false,
+    Value = Config.NoFog,
     Callback = function(v)
         Config.NoFog = v
         Runtime.setNoFog(v)
+        Runtime.saveConfig()
     end,
 })
 
@@ -4528,46 +4967,52 @@ Runtime.UI.MiscTab = Window:Tab({ Title = "Misc", Icon = "sliders-horizontal" })
 Runtime.UI.MoveSec = Runtime.UI.MiscTab:Section({ Title = "Movement", Opened = true })
 Runtime.UI.MoveSec:Toggle({
     Title = "Walkspeed",
-    Value = false,
+    Value = Config.WalkSpeedEnabled,
     Callback = function(v)
         Config.WalkSpeedEnabled = v
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.MoveSec:Slider({
     Title = "Walkspeed",
     Step = 1,
-    Value = { Min = 16, Max = 100, Default = 28 },
+    Value = { Min = 16, Max = 100, Default = Config.WalkSpeedValue },
     Callback = function(v)
         Config.WalkSpeedValue = tonumber(v) or 28
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.MoveSec:Toggle({
     Title = "Jump",
-    Value = false,
+    Value = Config.JumpPowerEnabled,
     Callback = function(v)
         Config.JumpPowerEnabled = v
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.MoveSec:Slider({
     Title = "Jump",
     Step = 2,
-    Value = { Min = 50, Max = 160, Default = 65 },
+    Value = { Min = 50, Max = 160, Default = Config.JumpPowerValue },
     Callback = function(v)
         Config.JumpPowerValue = tonumber(v) or 65
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.MoveSec:Toggle({
     Title = "Infinite Air Jump",
-    Value = false,
+    Value = Config.InfiniteAirJump,
     Callback = function(v)
         Config.InfiniteAirJump = v
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.MoveSec:Toggle({
     Title = "Noclip",
-    Value = false,
+    Value = Config.Noclip,
     Callback = function(v)
         Config.Noclip = v
+        Runtime.saveConfig()
     end,
 })
 
@@ -4576,9 +5021,10 @@ Runtime.UI.MiscTab:Divider()
 Runtime.UI.StatsSec = Runtime.UI.MiscTab:Section({ Title = "Auto Stats", Opened = true })
 Runtime.UI.StatsSec:Toggle({
     Title = "Auto Stats",
-    Value = false,
+    Value = Config.AutoStats,
     Callback = function(v)
         Config.AutoStats = v
+        Runtime.saveConfig()
     end,
 })
 Runtime.registerDropdown(Runtime.UI.StatsSec:Dropdown({
@@ -4589,6 +5035,7 @@ Runtime.registerDropdown(Runtime.UI.StatsSec:Dropdown({
     AllowNone = true,
     Callback = function(v)
         Config.SelectedStats = Runtime.normalizeSelection(v, { "Strength" })
+        Runtime.saveConfig()
     end,
 }))
 
@@ -4596,17 +5043,20 @@ Runtime.UI.MiscTab:Divider()
 
 Runtime.UI.TeleportSec = Runtime.UI.MiscTab:Section({ Title = "Location Teleport", Opened = true })
 do
+    local tpCats = { "All Locations", "Key Places", "Shrines", "Bosses", "Raids", "Shops & Services" }
+    Config.TeleportCategory = Runtime.ensureValidOption(tpCats, Config.TeleportCategory, "All Locations")
     local tpLabels = Runtime.buildTeleportCatalog()
-    Config.TeleportTarget = tpLabels[1] or ""
+    Config.TeleportTarget = Runtime.ensureValidOption(tpLabels, Config.TeleportTarget, tpLabels[1] or "")
 
     Runtime.registerDropdown(Runtime.UI.TeleportSec:Dropdown({
         Title = "Map Location",
-        Values = { "All Locations", "Key Places", "Shrines", "Bosses", "Raids", "Shops & Services" },
-        Value = "All Locations",
+        Values = tpCats,
+        Value = Config.TeleportCategory,
         Multi = false,
         Callback = function(v)
             Config.TeleportCategory = Runtime.pickSingleValue(v, "All Locations")
             Runtime.refreshTeleportUI(false)
+            Runtime.saveConfig()
         end,
     }))
 
@@ -4617,6 +5067,7 @@ do
         Multi = false,
         Callback = function(v)
             Config.TeleportTarget = Runtime.pickSingleValue(v, Config.TeleportTarget)
+            Runtime.saveConfig()
         end,
     }))
 
@@ -4645,20 +5096,25 @@ Runtime.UI.MiscTab:Divider()
 Runtime.UI.SystemSec = Runtime.UI.MiscTab:Section({ Title = "System", Opened = true })
 Runtime.UI.SystemSec:Toggle({
     Title = "Anti-AFK",
-    Value = true,
+    Value = Config.AntiAFK,
     Callback = function(v)
         Config.AntiAFK = v
+        Runtime.saveConfig()
     end,
 })
 Runtime.UI.SystemSec:Keybind({
     Title = "Menu Toggle Keybind",
-    Value = Enum.KeyCode.RightShift,
+    Value = Enum.KeyCode[Config.MenuKey] or Enum.KeyCode.RightShift,
     Callback = function(key)
         pcall(function()
             if typeof(key) == "EnumItem" then
+                Config.MenuKey = key.Name
                 Window:SetToggleKey(key)
+                Runtime.saveConfig()
             elseif type(key) == "string" and Enum.KeyCode[key] then
+                Config.MenuKey = key
                 Window:SetToggleKey(Enum.KeyCode[key])
+                Runtime.saveConfig()
             end
         end)
     end,
@@ -4667,6 +5123,7 @@ Runtime.UI.SystemSec:Button({
     Title = "Rejoin Server",
     Icon = "rotate-ccw",
     Callback = function()
+        pcall(Runtime.writeSettingsNow)
         pcall(function()
             TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
         end)
@@ -4680,9 +5137,26 @@ Runtime.UI.SystemSec:Button({
     end,
 })
 
+Runtime.Settings.Ready = true
+if Config.AutoParry then
+    syncAllAnimHooks()
+end
+if Config.LowFXMode then
+    toggleLowFX(true)
+end
+if Config.NoFog then
+    Runtime.setNoFog(true)
+end
+pcall(function()
+    if type(Config.MenuKey) == "string" and Enum.KeyCode[Config.MenuKey] then
+        Window:SetToggleKey(Enum.KeyCode[Config.MenuKey])
+    end
+end)
+
 UnloadFn = function()
     if not Running then return end
     Running = false
+    pcall(Runtime.writeSettingsNow)
 
     for _, conn in ipairs(Connections) do
         pcall(function() conn:Disconnect() end)
