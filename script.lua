@@ -1,3 +1,4 @@
+-- ===== SAKURA STAND · FAST KILL (MOBILE - không cần phím) =====
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local lp = Players.LocalPlayer
@@ -110,3 +111,5 @@ btn.BackgroundColor3 = on and Color3.fromRGB(0, 150, 60) or Color3.fromRGB(45, 4
 sent = 0
 end
 end)
+
+print("[KILL] đang chạy - tự bật. Bấm nút [ON] để tắt/bật.")
